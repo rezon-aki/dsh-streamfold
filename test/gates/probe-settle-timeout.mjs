@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 const SRC = process.argv[2];
 if (!SRC) { console.error("用法：node test/gates/probe-settle-timeout.mjs <client.js>（缺参不静默回退）"); process.exit(2); }
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TMP = resolve(HERE, "..", "..", ".scratch", "verify", "tmp"); mkdirSync(TMP, { recursive: true });
+const TMP = process.env.SF_TMP || resolve(HERE, "..", "..", ".scratch", "verify", "tmp"); mkdirSync(TMP, { recursive: true });
 const HOOK2 = HOOK.replace(/\};$/, [
   "  settleTurn: () => settleTurn,",
   "  until: () => settleUntil,",

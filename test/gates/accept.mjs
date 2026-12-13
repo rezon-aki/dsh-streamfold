@@ -15,7 +15,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,6 +24,7 @@ const ROOT = resolve(HERE, "..", "..");                        // 仓库根
 const WORK = join(ROOT, ".scratch", "verify");                 // 运行产物目录（gitignored，不进仓库）
 const LIVE = join(ROOT, "lib", "client.js");
 const TMP = join(WORK, "tmp");
+const KEEP_RUNS = 5;   // logs 只留最近 N 次运行（每次 ~47 个文件）
 
 const SUITES = [
   { name: "static-check",   script: "static-check.mjs",   mode: "argv" },
@@ -134,10 +135,35 @@ function sha256(p) { return createHash("sha256").update(readFileSync(p)).digest(
 function lineCount(p) { const s = readFileSync(p, "utf8"); return s.split("\n").length - (s.endsWith("\n") ? 1 : 0); }
 
 /** 跑一个子测试，返回 {ok, code, ms, evidence, provenance, log} */
+/** tmp 根目录只放探针生成的负向变体与干净 clone 校验目录：开跑先清上一轮残留（runDir 是子目录，不受影响）。 */
+function sweepTmp() {
+  mkdirSync(TMP, { recursive: true });
+  for (const name of readdirSync(TMP)) {
+    const q = join(TMP, name);
+    let st; try { st = statSync(q); } catch { continue; }
+    if (st.isFile() && name.endsWith(".js")) { try { rmSync(q, { force: true }); } catch {} }
+    else if (st.isDirectory() && name.startsWith("clean-")) { try { rmSync(q, { recursive: true, force: true }); } catch {} }
+    // 崩掉的旧 runDir（1 小时前）：正常收尾会自己删；留下说明那次跑被杀了
+    else if (st.isDirectory() && /^\d{14}-\d+$/.test(name) && Date.now() - st.mtimeMs > 3600000) { try { rmSync(q, { recursive: true, force: true }); } catch {} }
+  }
+}
+/** logs 按运行轮次修剪：runTag 含时间戳，字典序即时序；只留最近 KEEP_RUNS 次。 */
+function pruneLogs(logsDir) {
+  const runs = new Map();
+  for (const f of readdirSync(logsDir)) {
+    const m = f.match(/^[0-9a-f]{8}-([0-9]{14}-[0-9]+)-/);
+    if (!m) continue;
+    if (!runs.has(m[1])) runs.set(m[1], []);
+    runs.get(m[1]).push(f);
+  }
+  let removed = 0;
+  for (const tag of [...runs.keys()].sort().reverse().slice(KEEP_RUNS)) for (const f of runs.get(tag)) { try { rmSync(join(logsDir, f), { force: true }); removed += 1; } catch {} }
+  return removed;
+}
 function runSuite(s, target, tag, logsDir, timeoutMs = 300000) {
   const scriptPath = join(s.dir || HERE, s.script);
   if (!existsSync(scriptPath)) die("子测试脚本不存在：" + scriptPath);
-  const env = { ...process.env };
+  const env = { ...process.env, SF_TMP: dirname(target) };   // 探针的负向变体落在本次 runDir：跑完随 runDir 一起清
   const args = [];
   if (s.args) args.push(...s.args);                    // 同一 probe 多套件登记（--case=…），套件数 21→25
   if (s.mode === "env") env.SF_SRC = target; else args.push(target);
@@ -181,6 +207,7 @@ function main() {
   if (!statSync(target).isFile()) die("目标不是文件：" + target);
 
   if (selftest) return selfTest();
+  sweepTmp();   // 上一轮的根级残留先清（不清就真会无界增长：1276 个变体 ≈ 410 MB）
 
   const sha = sha256(target);
   const sha8 = sha.slice(0, 8);
@@ -221,9 +248,10 @@ function main() {
   writeFileSync(summaryPath, JSON.stringify({ target, sha256: sha, lines, when: new Date().toISOString(),
     summary: { total: results.length, pass: results.length - fails, fail: fails, expectedRed: expectedReds, unexpected },
     results: results.map(({ name, ok, expectedRed, code, ms, evidence, provenance, logPath }) => ({ name, ok, expectedRed, code, ms, evidence, provenance, logPath })) }, null, 2));
-  rmSync(runDir, { recursive: true, force: true });   // 本次 runDir（候选副本）用完即清：tmp 不随轮次堆积；matrix 与 logs 保留，并发跑的目录互不影响
+  rmSync(runDir, { recursive: true, force: true });   // 本次 runDir（候选副本 + 探针变体）用完即清；matrix 保留，logs 由 pruneLogs 按轮次修剪
+  const pruned = pruneLogs(logsDir);
   console.log("accept: " + (results.length - fails) + "/" + results.length + " PASS, " + fails + "/" + results.length + " FAIL（expected-red=" + expectedReds + ", UNEXPECTED=" + unexpected + "） -> exit " + (fails ? 1 : 0));
-  console.log("accept: matrix=" + summaryPath);
+  console.log("accept: matrix=" + summaryPath + (pruned ? "  logs 修剪=" + pruned : ""));
   process.exit(fails ? 1 : 0);
 }
 

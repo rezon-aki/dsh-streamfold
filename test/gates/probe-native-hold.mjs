@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 const SRC = process.argv[2];
 if (!SRC) { console.error("用法：node test/gates/probe-native-hold.mjs <client.js>（缺参不静默回退）"); process.exit(2); }
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TMP = resolve(HERE, "..", "..", ".scratch", "verify", "tmp"); mkdirSync(TMP, { recursive: true });
+const TMP = process.env.SF_TMP || resolve(HERE, "..", "..", ".scratch", "verify", "tmp"); mkdirSync(TMP, { recursive: true });
 
 // mode 门的源码锚点（负向对照按原样删除一行；结构变了就报「无法构造对照」而不是假绿）
 const GATES = {

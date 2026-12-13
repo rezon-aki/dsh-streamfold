@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 const SRC = process.argv[2];
 if (!SRC) { console.error("用法：node test/gates/probe-issue5.mjs <client.js>（缺参不静默回退）"); process.exit(2); }
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TMP = resolve(HERE, "..", "..", ".scratch", "verify", "tmp"); mkdirSync(TMP, { recursive: true });
+const TMP = process.env.SF_TMP || resolve(HERE, "..", "..", ".scratch", "verify", "tmp"); mkdirSync(TMP, { recursive: true });
 const SRC_TEXT = readFileSync(SRC, "utf8");
 const sha8 = createHash("sha256").update(SRC_TEXT).digest("hex").slice(0, 8);
 console.log("probe-issue5 target=" + SRC + " sha8=" + sha8);

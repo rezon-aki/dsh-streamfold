@@ -20,7 +20,7 @@ const SRC = process.argv[2];
 if (!SRC) { console.error("用法：node test/gates/probe-follow.mjs <client.js>（缺参不静默回退）"); process.exit(2); }
 const SRC_TEXT = readFileSync(SRC, "utf8");
 const sha8 = createHash("sha256").update(SRC_TEXT).digest("hex").slice(0, 8);
-const TMP = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", ".scratch", "verify", "tmp");
+const TMP = process.env.SF_TMP || resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", ".scratch", "verify", "tmp");
 mkdirSync(TMP, { recursive: true });
 console.log("probe-follow target=" + SRC + " sha8=" + sha8);
 /* 追加 hook：窗口高度唤醒判据要调真实的 setSettings / rootVars（模块作用域，COOK 未导出） */

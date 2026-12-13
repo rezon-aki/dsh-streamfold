@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { load, hookFor, C, makeScene } from "./harness/sfh-auto-r5.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TMP = resolve(HERE, "..", "..", ".scratch", "verify", "tmp");
+const TMP = process.env.SF_TMP || resolve(HERE, "..", "..", ".scratch", "verify", "tmp");
 mkdirSync(TMP, { recursive: true });
 
 /* ------------------------------------------------------------------ argv -- */

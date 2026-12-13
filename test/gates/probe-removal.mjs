@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 const SRC = process.argv[2];
 if (!SRC) { console.error("用法：node test/gates/probe-removal.mjs <client.js>（缺参不静默回退）"); process.exit(2); }
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TMP = resolve(HERE, "..", "..", ".scratch", "verify", "tmp"); mkdirSync(TMP, { recursive: true });
+const TMP = process.env.SF_TMP || resolve(HERE, "..", "..", ".scratch", "verify", "tmp"); mkdirSync(TMP, { recursive: true });
 
 const SKIP = '        // R4：插件自有节点（火花画布/折叠条/回底/置顶条）增删不是结构重组 —— 不触发整树扫描（只看根标记）\n        if (el.hasAttribute("data-dshsf-spark") || el.hasAttribute("data-dshsf-chip") || el.hasAttribute("data-dshsf-jump") || el.hasAttribute("data-dshsf-pin")) continue;\n';
 const sha8 = createHash("sha256").update(readFileSync(SRC)).digest("hex").slice(0, 8);

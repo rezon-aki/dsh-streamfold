@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { load, makeScene, HOOK, C } from "./harness/sfh-auto.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TMP = resolve(HERE, "..", "..", ".scratch", "verify", "tmp");
+const TMP = process.env.SF_TMP || resolve(HERE, "..", "..", ".scratch", "verify", "tmp");
 mkdirSync(TMP, { recursive: true });
 
 let caseSel = "all";

@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const SRC = process.argv[2];
 if (!SRC) { console.error("用法：node test/gates/probe-idle-frame.mjs <client.js>（缺参不静默回退）"); process.exit(2); }
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TMP = resolve(HERE, "..", "..", ".scratch", "verify", "tmp"); mkdirSync(TMP, { recursive: true });
+const TMP = process.env.SF_TMP || resolve(HERE, "..", "..", ".scratch", "verify", "tmp"); mkdirSync(TMP, { recursive: true });
 const TARGET = 988, FLOOR = 4400;
 const FIRST_STEP_MAX = 50;      // 正常一帧量级；历史 bug 一帧吞 ~3300px
 const NEG_TELEPORT_MIN = 200;   // 负向对照必须至少瞬跳这么多才算复现
