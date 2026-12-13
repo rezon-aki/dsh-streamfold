@@ -937,8 +937,8 @@ function makePinEnv(src, hook) {
   assert.ok(capturedPin, 'R5 夹具：factory 未注册')
   return { doc: docP, body: bodyP, win: winP, listeners: docListeners, observers, exports: capturedPin(requireStub) }
 }
-/** 只暴露本段判据要用的既有内部名（tick 里 frameSh/frameCh 先在 1716 读到、pinned 在 1721 —— 这里按同序模拟一帧）。 */
-const PIN_HOOK = 'window.__sfPin = { tick: (sc, sh, ch) => { frameSh = sh; frameCh = ch; pinTick(sc); },'
+/** 只暴露本段判据要用的既有内部名（tick 里 frameCh 先在 1715 读到、pinned 在 1721 —— 这里按同序模拟一帧）。 */
+const PIN_HOOK = 'window.__sfPin = { tick: (sc, sh, ch) => { frameCh = ch; pinTickInner(sc); },'
   + ' rows: (r) => { pinRows = r; }, prompt: (v) => { state.pinPrompt = v; }, pinRow: () => pinRow };'
 /** 负向对照：把「只认 scrollTop 的朴素 skip」注入回退后的每帧版（谁再塞回去，本段必须转红）。
  *  C8 后产品无 pinRects 计数：锚点换成 pinTickInner 的"每帧重算"不变式守卫（行为不变量）。 */

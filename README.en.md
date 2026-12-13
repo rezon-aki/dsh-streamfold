@@ -35,7 +35,7 @@ In a long conversation, tool calls and reasoning drown out the prose. The offici
 - **Answer longer than a screen.** Pick **Stop and read** in the top setting ("When the answer fills the screen"): while the answer streams, scrolling stops automatically once its top reaches the top of the page, leaving you at the answer's start to read it directly. The default is still **Settle on the prompt**.
 - **Settle on the prompt.** When a turn finishes, the view glides back to **the message that started it** — or, when "Keep LLM questions unfolded" is on and the turn contains an `ask_user_question` card, to the turn's **last question card**, auto-expanded (that is what needs your answer). Skipped if you scrolled away yourself. For 2 seconds after arrival it also corrects late layout shifts from images or code blocks.
 - **A quick navigation at the top.** The prompt of the turn you are reading sits in a bar fixed at the top of the conversation, one line with an ellipsis; it steps aside while the real row is on screen, and clicking it glides back to that message.
-- **Steady follow.** The bottom follow advances per frame; scrolling up stops it, and a "back to bottom" button appears once you are away. Scrolling inside a thinking window or a tool body no longer stops the follow by mistake. Pressing the middle mouse button hands scrolling over at once (Windows auto-scroll) — it stays wherever you stop it; the same goes for touch and dragging the scrollbar.
+- **Steady follow.** The bottom follow advances per frame; scrolling up stops it, and a "back to bottom" button appears once you are away. Scrolling inside a thinking window or a tool body no longer stops the follow by mistake. Pressing the middle mouse button hands scrolling over at once (Windows auto-scroll) — it stays wherever you stop it; if nothing moved, a wheel event or back-to-bottom resumes the follow. The same goes for touch and dragging the scrollbar.
 - **Search is handled too.** Folded content is still findable with Ctrl+F; while searching the plugin releases the scroll and does not pin to the bottom, and returning to the window tail or pressing back-to-bottom resumes the follow.
 - **Window sparks / forging.** Sparks along the bottom edge of the thinking window get brighter and denser with scroll speed; while the answer streams, each new chunk throws a spray of sparks from the writing head. Colour, density, speed and lifetime are configurable, and turning them off means they never run.
 
@@ -142,7 +142,8 @@ Browser console (`__dshStreamfold` is the public control/debug surface; `fx` is 
 __dshStreamfold.state()          // current settings + official "Work details" snapshot
 __dshStreamfold.set({ smoothGrow: 0.1, supersedeDelay: 3 })
 __dshStreamfold.scan()           // rescan the current DOM immediately (settings unchanged)
-__dshStreamfold.dispose()        // tear down all injections (idempotent; refresh restores native)
+__dshStreamfold.get()            // motion snapshot (writer / goal / position / counters; diagnostics)
+__dshStreamfold.dispose()        // tear down the controller and every injected style/visual/listener (idempotent; slots are reclaimed with the host, refresh restores native)
 ```
 
 When reporting an issue, attach your DSH version and the `__dshStreamfold.state()` output.
@@ -150,10 +151,11 @@ When reporting an issue, attach your DSH version and the `__dshStreamfold.state(
 ## Development and verification
 
 - Hand-written, no build: `lib/client.js` (browser half, wrapped in `window.__ModuleLoader__`) and `lib/index.js` (host half, 12 lines).
+- The client module exports only `apply` / `inject` / `defaults` (`defaults` is a metadata copy of `DEFAULTS`, not a runtime entry; the runtime surface is `__dshStreamfold`).
 - After editing `lib/*.js`, reload the plugin and **refresh the page**.
-- Row anchors use official semantic attributes only: `[data-chat-flow]`, `[data-chat-flow-kind]`, `[data-chat-turn]`, `[data-disclosure-row][aria-expanded]`, `[data-variant=think]`, `[data-tool]`, `[data-sample=bash]`, `[class*=_thinkBody]`, `[class*=_bodyWrap]`, `[data-context-injection-body]` — never CSS module hashes.
+- Row anchors prefer official semantic attributes: `[data-chat-flow]`, `[data-chat-flow-kind]`, `[data-chat-turn]`, `[data-disclosure-row][aria-expanded]`, `[data-variant=think]`, `[data-tool]`, `[data-sample=bash]`, `[class*=_thinkBody]`, `[class*=_bodyWrap]`, `[data-context-injection-body]`; a few stable official class fragments (`_thinkBody` / `_bodyWrap` / `_bodyScroll`, without module hashes) serve as fallback.
 - Tests: `npm test` (`test/spark.mjs` 28 assertions + `test/contract.mjs` + `test/client-apply.mjs`), currently EXIT=0.
-- Verification: `npm run verify` runs the in-repo accept gate (`test/gates/accept.mjs`, shipped with the repo but not in the npm package; exit 0 green / 1 red / 2 usage error; layout described in the accept.mjs header and the probe files).
+- Verification: `npm run verify` runs the in-repo accept gate (`test/gates/accept.mjs`, shipped with the repo but not in the npm package; exit 0 green / 1 red / 2 usage error; layout described in the accept.mjs header and the probe files). `test/` is not in the npm package, so `npm test` / `npm run verify` only run inside a checkout.
 
 ## Release
 

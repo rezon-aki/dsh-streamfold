@@ -399,6 +399,8 @@ console.log(fmt(out));
 const fail = [];
 let checked = 0;
 const ok = (cond, msg) => { checked += 1; if (!cond) fail.push(msg); };
+const STRICT_TIMING = process.env.SF_STRICT_TIMING === "1";
+const tOk = (c, m) => { if (c) return; if (STRICT_TIMING) ok(false, m); console.log("  WARN  " + m); };
 ok(out.steady.parts.max <= SPARK_MAX, "粒子上限被突破：" + out.steady.parts.max);
 // 假 DOM 里所有元素 rect 都是 (0,0)-(720,72)：窗口底边 72；画布高 160（band 64 + 漂移余量 96）→ top = 72-160 = -88
 ok(out.steady.edge && out.steady.edge.transform === "translate(0px,-88px)" && out.steady.edge.width === "720px" && out.steady.edge.height === "160px",
@@ -414,10 +416,11 @@ ok(out.dense.peakThisRun > -45, "密度拉满时火星飞得太远：" + out.den
 ok(out.steady.bursts >= 3, "6 秒里没有迸发：" + out.steady.bursts);
 ok(out.resume.bursts >= 1 && out.resume.maxJump >= 5, "停顿后重新开始没有迸发：" + fmt(out.resume));
 ok(out.resume.partsAfterStall === 0, "停顿期还有火星没烧完：" + out.resume.partsAfterStall);
-ok(out.steady.tick.p95 < 0.6, "默认密度 p95 每帧 > 0.6ms：" + out.steady.tick.p95);
+tOk(out.steady.tick.p95 < 0.6, "默认密度 p95 每帧 > 0.6ms：" + out.steady.tick.p95);   // 墙钟阈值：默认只告警，SF_STRICT_TIMING=1 才判红（CI 抖动会假红）
 ok(out.steady.peakThisRun > -20, "磨的火星冲得太高（渐隐带也留不住）：" + out.steady.peakThisRun);   // 地面线抬高后，极少数迸发火星会进顶部渐隐带，属预期
 ok(out.drain.frames < 300, "熄火后空转帧数过多：" + out.drain.frames);
-ok(out.idle.ms < 20 && out.idle.busyCalls === 0 && out.idle.after.parts === 0, "空转没做到零成本：" + fmt(out.idle));
+tOk(out.idle.ms < 20, "空转墙钟 > 20ms：" + out.idle.ms);
+ok(out.idle.busyCalls === 0 && out.idle.after.parts === 0, "空转没做到零成本：" + fmt(out.idle));
 ok(out.off.parts === 0 && out.off.fields === 0 && out.off.nodes === 0, "关掉开关后还在跑：" + fmt(out.off));
 ok(out.reduced.parts === 0 && out.reduced.fields === 0, "reduced-motion 下还在跑：" + fmt(out.reduced));
 ok(out.dom.after === 0 && out.dom.host === 0, "reset 后 DOM 里还留着画布 / 宿主里插了节点：" + fmt(out.dom));

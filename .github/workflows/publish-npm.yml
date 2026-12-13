@@ -9,18 +9,28 @@ permissions:
   contents: write       # Release 资产上传（gh release upload）
   id-token: write       # OIDC：Trusted Publishing 必需（无需 token/OTP）
 
+concurrency:
+  group: publish-npm-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      # 供应链：action 固定到 commit SHA（注释写对应 tag），npm 固定大版本；不要在无代码变更时改变发布环境。
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
       # 不要给 setup-node 传 registry-url：它会写带占位 token 的 .npmrc，顶掉 OIDC。
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4
         with:
           node-version: 24
-      - run: npm install -g npm@latest
+      - run: npm install -g npm@11
+      - name: tag 与 package.json 版本一致
+        if: github.event_name == 'release'
+        run: node -e "const v = require('./package.json').version; if ('v' + v !== process.env.GITHUB_REF_NAME) { console.error('tag ' + process.env.GITHUB_REF_NAME + ' != v' + v); process.exit(1); }"
       - run: npm test
-      - run: npm publish --access public
+      # prerelease 走 next 频道，不许把预发布顶成 latest
+      - run: npm publish --access public ${{ github.event.release.prerelease && '--tag next' || '' }}
       # workflow_dispatch 没有 release tag：资产步骤只在 release 事件执行。
       - if: github.event_name == 'release'
         run: npm pack

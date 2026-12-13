@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
-const CAND = process.argv[2] || process.env.CANDIDATE || new URL("./fixtures/client-r12.js", import.meta.url).pathname;
+const CAND = process.argv[2] || process.env.CANDIDATE || new URL("../../lib/client.js", import.meta.url).pathname;   // 缺参默认测 live（不许静默验证冻结夹具）
 const R10 = new URL("./fixtures/client-r10.js", import.meta.url).pathname;   // task-14（固定 1400ms 超时）作为"修复前"
 const R16 = new URL("./fixtures/live-r18.js", import.meta.url).pathname;   // 已落盘 live（task-18 + 小窗 τ=150）作为 task-19 的"修复前"
 const R22 = new URL("./fixtures/client-r22.js", import.meta.url).pathname;   // task-21（含 announce）作为 task-22 的"修复前"

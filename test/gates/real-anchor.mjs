@@ -110,8 +110,8 @@ const ok = (c, m) => { if (!c) throw new Error(m); };
 try {
   const open = bsk(["open", "--no-focus", CARRIER], { allowFail: true });
   if (open.code) {
-    console.log("  SKIP 装置限制：bsk 打不开承载页 " + CARRIER + "（" + (open.message || open.code) + "）");
-    process.exit(2);
+    // 早退也必须走 finally 收摊：拿 exitCode 而不是 process.exit（后者跳过 finally，tab 会留下）
+    throw Object.assign(new Error("bsk 打不开承载页 " + CARRIER + "（" + (open.message || open.code) + "）"), { skip: true });
   }
   opened = true;
   console.log("  browser tab=" + open.tab_id + " carrier=" + open.url);
@@ -148,10 +148,10 @@ try {
   ok(Math.abs(diff - UP) <= 2, "两态 scrollTop 差应等于上滚量 " + UP + "（实得 " + diff.toFixed(2) + "）");
   console.log("  PASS  真机锚定补偿：" + RUNS + "×正例补偿 " + SHRINK + "px 且不钳底；" + RUNS + "×负向钳到新 floor；两态差 " + diff.toFixed(2) + "px（= 上滚量）");
 } catch (e) {
-  fails += 1;
-  console.log("  FAIL  " + String((e && e.message) || e));
+  if (e && e.skip === true) { process.exitCode = 2; console.log("  SKIP 装置限制：" + e.message); }
+  else { fails += 1; console.log("  FAIL  " + String((e && e.message) || e)); }
 } finally {
   if (opened) { try { bsk(["close"], { allowFail: true }); } catch { /* 收摊失败不掩盖断言 */ } }
 }
 console.log(fails ? "real-anchor EXIT 1" : "real-anchor EXIT 0");
-process.exit(fails ? 1 : 0);
+process.exit(fails ? 1 : (process.exitCode === 2 ? 2 : 0));

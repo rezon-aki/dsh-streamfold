@@ -38,11 +38,10 @@ function runScenario(srcPath) {
   const closingEl = env.make("div"); closingEl.setAttribute("data-dshsf-closing", ""); flow.appendChild(closingEl);
   const win = env.make("div"); win.setAttribute("data-dshsf-window", ""); win.style.maxHeight = "260px"; win.style.overflow = "hidden";
   const jump = env.make("div"); jump.setAttribute("data-dshsf-jump", ""); jump.setAttribute("data-dshsf-visible", ""); win.appendChild(jump); flow.appendChild(win);
-  const tw = env.make("div"); tw.setAttribute("data-dshsf-textwindow", ""); tw.style.maxHeight = "160px"; flow.appendChild(tw);
   const pin = env.make("div"); pin.setAttribute("data-dshsf-pin", ""); pin.setAttribute("data-dshsf-visible", ""); env.body.appendChild(pin); T.setPinBar(pin);
   T.setState({ mode: "fold" });
   const q = (sel) => env.document.querySelectorAll(sel).length;
-  const before = { row: q("[data-dshsf-row]"), chip: q("[data-dshsf-chip]"), folded: q("[data-dshsf-folded]"), search: q("[data-dshsf-search]"), hidden: q("[data-dshsf-hidden]"), reveal: q("[data-dshsf-reveal]"), closing: q("[data-dshsf-closing]"), win: q("[data-dshsf-window]"), tw: q("[data-dshsf-textwindow]"), jumpVisible: q("[data-dshsf-jump][data-dshsf-visible]"), pinVisible: q("[data-dshsf-pin][data-dshsf-visible]") };
+  const before = { row: q("[data-dshsf-row]"), chip: q("[data-dshsf-chip]"), folded: q("[data-dshsf-folded]"), search: q("[data-dshsf-search]"), hidden: q("[data-dshsf-hidden]"), reveal: q("[data-dshsf-reveal]"), closing: q("[data-dshsf-closing]"), win: q("[data-dshsf-window]"), jumpVisible: q("[data-dshsf-jump][data-dshsf-visible]"), pinVisible: q("[data-dshsf-pin][data-dshsf-visible]") };
   // ---- 切官方档 ----
   T.chooseDisplay("standard");
   T.scan();
@@ -50,10 +49,10 @@ function runScenario(srcPath) {
     row: q("[data-dshsf-row]"), chip: q("[data-dshsf-chip]"), folded: q("[data-dshsf-folded]"),
     search: q("[data-dshsf-search]"), hiddenUntilFound: q('[hidden="until-found"]'),
     hidden: q("[data-dshsf-hidden]"), reveal: q("[data-dshsf-reveal]"), closing: q("[data-dshsf-closing]"),
-    win: q("[data-dshsf-window]"), tw: q("[data-dshsf-textwindow]"), offbottom: q("[data-dshsf-offbottom]"),
+    win: q("[data-dshsf-window]"), offbottom: q("[data-dshsf-offbottom]"),
     jumpVisible: q("[data-dshsf-jump][data-dshsf-visible]"), pinVisible: q("[data-dshsf-pin][data-dshsf-visible]"),
     rowFoldedAttr: rowEl.hasAttribute("data-dshsf-folded"), rowMaxH: String(rowEl.style.maxHeight || ""),
-    winMaxH: String(win.style.maxHeight || ""), twMaxH: String(tw.style.maxHeight || ""),
+    winMaxH: String(win.style.maxHeight || ""),
     chipInDom: chip.parentElement !== null,
     jumpgate: env.document.documentElement.hasAttribute("data-dshsf-jumpgate"),
     anim: env.document.documentElement.hasAttribute("data-dshsf-anim"),
@@ -63,9 +62,9 @@ function runScenario(srcPath) {
 }
 function allZero(a) {
   return a.row === 0 && a.chip === 0 && a.folded === 0 && a.search === 0 && a.hiddenUntilFound === 0 &&
-    a.hidden === 0 && a.reveal === 0 && a.closing === 0 && a.win === 0 && a.tw === 0 && a.offbottom === 0 &&
+    a.hidden === 0 && a.reveal === 0 && a.closing === 0 && a.win === 0 && a.offbottom === 0 &&
     a.jumpVisible === 0 && a.pinVisible === 0 && a.rowFoldedAttr === false && a.rowMaxH === "" &&
-    a.winMaxH === "" && a.twMaxH === "" && a.chipInDom === false && a.jumpgate === false && a.anim === false;
+    a.winMaxH === "" && a.chipInDom === false && a.jumpgate === false && a.anim === false;
 }
 const sha8 = createHash("sha256").update(readFileSync(SRC)).digest("hex").slice(0, 8);
 console.log("probe-release-official target=" + SRC + " sha8=" + sha8);
@@ -79,7 +78,7 @@ console.log("    POS after =" + JSON.stringify(pos.after));
 check("制造前置：折叠行/折叠条/Ctrl+F 藏正文/小窗限高/置顶条可见 全部就位", () => {
   ok(pos.before.row > 0 && pos.before.chip > 0 && pos.before.folded > 0, "折叠行/折叠条未就位");
   ok(pos.before.search > 0 && pos.before.hidden > 0, "Ctrl+F 藏起来的正文未就位");
-  ok(pos.before.win > 0 && pos.before.tw > 0, "小窗未就位");
+  ok(pos.before.win > 0, "小窗未就位");
   ok(pos.before.pinVisible > 0 && pos.before.jumpVisible > 0, "置顶条/回底按钮未就位");
 });
 check("切官方档 ⇒ 我方标记全 0、内容可见、无内联限高、pin/jump 不可见", () => {

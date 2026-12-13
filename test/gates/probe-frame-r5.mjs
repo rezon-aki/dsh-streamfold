@@ -136,7 +136,7 @@ function mustReplace(src, needle, rep, label) {
   return src.replace(needle, rep);
 }
 const PATCH = {
-  "f2:v1": (s) => mustReplace(s, /new MutationObserver\(\(records\) => \{\n\s*if \(document\.hidden === true\) return;[^\n]*/, "new MutationObserver((records) => {", "observer 隐藏早退"),
+  "f2:v1": (s) => mustReplace(s, /new MutationObserver\(\(records\) => \{\n\s*if \(document\.hidden === true[^\n]*\n/, "new MutationObserver((records) => {\n", "observer 隐藏早退"),
   "f2:v2": (s) => mustReplace(s, /const onVisibility = \(\) => \{[\s\S]*?\n  \};/, "const onVisibility = () => { if (document.hidden === true || disposed) return; ensureTickLoop(); };", "onVisibility 恢复体"),
   "f3:v1": (s) => mustReplace(s, /const away = \(f\.el === focusEl \|\| f\.el === forgeEl\) && \(rect\.bottom < -400 \|\| rect\.top > window\.innerHeight \+ 600\);/, "const away = false;", "离屏判定"),
   "f3:v2": (s) => mustReplace(s, "if (item.warmup) { drop(f.el); continue; }", "if (item.warmup) { continue; }", "warmup 摘场"),

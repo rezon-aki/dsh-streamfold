@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { load, HOOK } from "./harness/sfh.mjs";
-const P = process.argv[2] || new URL("./fixtures/client-r28.js", import.meta.url).pathname;
+const P = process.argv[2] || process.env.CANDIDATE || new URL("../../lib/client.js", import.meta.url).pathname;   // 缺参默认测 live（不许静默验证冻结夹具）
 const src = readFileSync(P, "utf8");
 const DEFAULTS = load(P, HOOK).win.__sf.consts().DEFAULTS;   // 产品默认值只从模块里取：门禁不抄数字
 const lines = src.split("\n");

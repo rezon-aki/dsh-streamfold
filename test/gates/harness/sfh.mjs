@@ -249,7 +249,7 @@ export const HOOK = [
   "  setState: (p) => { Object.assign(state, p); },",
   "  setPinRows: (rows) => { pinRows = rows; },",
   // 门禁侧自测：内部诊断面已随 C8 剥离，可见状态只用功能字段 + fake DOM 计数器（env.gate）。
-  "  get: () => ({ writer, goalKind, navActive, goalPos, goalEl, followWrote, tailWant, moveCount, tickCount, navUntil, baseSt, baseSh, releaseReason, followHeight, hasScroller: followScroller !== null, hasGoalEl: goalEl !== null, navT0 }),",
+  "  get: () => ({ writer, goalKind, navActive, goalPos, goalEl, followWrote, tailWant, moveCount, tickCount, navUntil, baseSt, baseSh, releaseReason, hasScroller: followScroller !== null, hasGoalEl: goalEl !== null }),",
   "  consts: () => ({ TICK_MIN_MS, TAIL_TAU_MS, FEED_TAU, SETTLE_PAD, SETTLE_MAX_MS, DEFAULTS: { ...DEFAULTS } }),",
   "};",
 ].join("\n");

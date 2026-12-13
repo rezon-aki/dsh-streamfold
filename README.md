@@ -35,7 +35,7 @@
 - **正文超过一屏时。** 设置页最上面的「正文到顶时」点「**停下读正文**」那条：正文输出时到页面顶部自动停止滑动，停在正文开头方便直接阅读；默认仍是「跑完回到提问处」。
 - **跑完回到提问处。** 一轮结束，视图平滑滑回**你这轮那句话**的位置；开启「提问不入折叠」且这一轮里 LLM 问过你（`ask_user_question`）时，落点改在**这一轮最后那张提问卡**上并自动把它展开（要你答的是它）。你自己上滚过就不动你。到位后 2 秒内还会纠正图片/代码块迟到落版造成的偏移。
 - **顶端固定快速导航。** 读到哪一轮，会话顶端就固定一条快速导航（显示那一轮的提问，一行、超出省略）；它自己在屏幕上时自动让位，点它滑回那句发言。
-- **跟随够稳。** 底部跟随按帧推进；上滚即停跟，离底出现「回到底部」；在思考小窗或工具正文里滚动不会误触发「停止跟随」。鼠标中键按下即交出滚动控制（Windows 自动滚动），松手停在哪就是哪；触摸/拖动滚动条同理。
+- **跟随够稳。** 底部跟随按帧推进；上滚即停跟，离底出现「回到底部」；在思考小窗或工具正文里滚动不会误触发「停止跟随」。鼠标中键按下即交出滚动控制（Windows 自动滚动），松手停在哪就是哪；按下后没有任何位移时，滚轮或回底即恢复。触摸/拖动滚动条同理。
 - **搜索也照顾。** 折叠的内容仍可被 Ctrl+F 搜到；搜索期间不抢滚动，滚回窗尾或点回底恢复。
 - **小窗火花 / 正文锻打。** 思考窗底部的火星随滚动速度变亮变密；正文流式写头每写一段砸出一扇火星。颜色、密度、速度、寿命都可调，关掉即完全不运行。
 
@@ -142,7 +142,8 @@ dsh plugin --profile web remove dsh-streamfold
 __dshStreamfold.state()          // 当前设置 + 官方「工作步骤展示」取值快照
 __dshStreamfold.set({ smoothGrow: 0.1, supersedeDelay: 3 })
 __dshStreamfold.scan()           // 立即按当前 DOM 重扫一次（不改设置）
-__dshStreamfold.dispose()        // 撤掉全部注入（幂等；卸载后刷新页面即恢复原生）
+__dshStreamfold.get()            // 运动态快照（writer / goal / 位置 / 计数；诊断用）
+__dshStreamfold.dispose()        // 撤掉控制器与注入的样式/视觉/监听（幂等；slots 由宿主随卸载回收，刷新页面即恢复原生）
 ```
 
 报问题时附上 DSH 版本与 `__dshStreamfold.state()` 的输出。
@@ -150,10 +151,11 @@ __dshStreamfold.dispose()        // 撤掉全部注入（幂等；卸载后刷�
 ## 开发与验收
 
 - 手写、无构建：`lib/client.js`（浏览器半区，包在 `window.__ModuleLoader__` 里）、`lib/index.js`（宿主半区，12 行占位）。
+- 客户端模块导出只有 `apply` / `inject` / `defaults`（`defaults` 是 `DEFAULTS` 的元数据副本，非运行期入口；运行时入口是 `__dshStreamfold`）。
 - 改完 `lib/*.js` 后重载插件，并**刷新浏览器页面**。
-- 行锚点全部用官方语义属性：`[data-chat-flow]`、`[data-chat-flow-kind]`、`[data-chat-turn]`、`[data-disclosure-row][aria-expanded]`、`[data-variant=think]`、`[data-tool]`、`[data-sample=bash]`、`[class*=_thinkBody]`、`[class*=_bodyWrap]`、`[data-context-injection-body]`——不用 CSS module 哈希。
+- 行锚点优先用官方语义属性：`[data-chat-flow]`、`[data-chat-flow-kind]`、`[data-chat-turn]`、`[data-disclosure-row][aria-expanded]`、`[data-variant=think]`、`[data-tool]`、`[data-sample=bash]`、`[class*=_thinkBody]`、`[class*=_bodyWrap]`、`[data-context-injection-body]`；少数官方稳定的 class 片段（`_thinkBody` / `_bodyWrap` / `_bodyScroll`，不带 module 哈希）作为兜底。
 - 测试：`npm test`（`test/spark.mjs` 28 断言 + `test/contract.mjs` + `test/client-apply.mjs`），当前 EXIT=0。
-- 验收：`npm run verify` 跑仓库内的 accept 门禁（`test/gates/accept.mjs`，随仓库提供、不进 npm 包；退出码 0 全绿 / 1 有红 / 2 用法错误，布局见 accept.mjs 头部注释与各 probe 说明）。
+- 验收：`npm run verify` 跑仓库内的 accept 门禁（`test/gates/accept.mjs`，随仓库提供、不进 npm 包；退出码 0 全绿 / 1 有红 / 2 用法错误，布局见 accept.mjs 头部注释与各 probe 说明）。`test/` 不进 npm 包，`npm test` / `npm run verify` 只能在仓库内跑。
 
 ## 发版
 
