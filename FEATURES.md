@@ -1,6 +1,6 @@
 # dsh-streamfold —— 功能与边界清单
 
-> 功能矩阵按 **0.7.3 历史基线**描述：`lib/client.js` sha256 `697dde75894639930a971419bfee652c1c52bb3114b41519e7a44d242c7422c3` / 3811 行 / 258950 B；`package.json` `0.7.3`。当前发布 **0.7.15**（registry 0.7.15 / gitHead `50d750c`，2026-11-30）；工作树含 #7/#5/#8 + 治理与审计收口（未提交）（`lib/client.js` **256755 B / 3815 行 / sha256 `fe710c8e…`**，47/47 门禁，matrix-fe710c8e）见 HANDOFF/CHANGELOG；`lib/index.js` 12 行占位。
+> 功能矩阵按 **0.7.3 历史基线**描述：`lib/client.js` sha256 `697dde75894639930a971419bfee652c1c52bb3114b41519e7a44d242c7422c3` / 3811 行 / 258950 B；`package.json` `0.7.3`。当前发布 **0.7.16**（registry 0.7.16 / gitHead `4cfcede`，2026-12-13；#7/#5/#8 + 治理与审计收口已随此版发布）（`lib/client.js` **256755 B / 3815 行 / sha256 `fe710c8e…`**，47/47 门禁，matrix-fe710c8e）见 HANDOFF/CHANGELOG；`lib/index.js` 12 行占位。
 > 插件形态：DSH Web 客户端的**纯展示增强**。宿主半区只是让客户端模块系统找到浏览器半区的条目（不读写文件、不注册路由、不导出 Config）；**全部功能在浏览器半区 `lib/client.js`**。
 
 ## 0. 一句话
