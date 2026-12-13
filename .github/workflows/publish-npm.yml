@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  id-token: write        # OIDC：Trusted Publishing 必需（无需 token/OTP）
+  contents: write       # Release 资产上传（gh release upload）
+  id-token: write       # OIDC：Trusted Publishing 必需（无需 token/OTP）
 
 jobs:
   publish:
@@ -19,4 +19,15 @@ jobs:
         with:
           node-version: 24
       - run: npm install -g npm@latest
+      - run: npm test
       - run: npm publish --access public
+      # workflow_dispatch 没有 release tag：资产步骤只在 release 事件执行。
+      - if: github.event_name == 'release'
+        run: npm pack
+      # 稳定名供 releases/latest/download/dsh-streamfold.tgz；[0-9]* 只匹配版本名，job 重跑不会把稳定名当源。
+      - if: github.event_name == 'release'
+        run: cp dsh-streamfold-[0-9]*.tgz dsh-streamfold.tgz
+      - if: github.event_name == 'release'
+        run: gh release upload "${{ github.event.release.tag_name }}" dsh-streamfold-[0-9]*.tgz dsh-streamfold.tgz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

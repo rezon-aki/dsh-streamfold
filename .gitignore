@@ -2,3 +2,9 @@ node_modules/
 *.tsbuildinfo
 *.tgz
 
+# 维护者本地资料（不进仓库、不进 npm 包）
+HANDOFF.md
+.scratch/
+archive/
+test/visible-motion/
+

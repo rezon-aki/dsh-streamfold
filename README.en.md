@@ -8,6 +8,8 @@
 
 ![Demo (20 s): only the newest thinking window stays open while the rest folds into one summary, and a finished turn glides back to your prompt](https://github.com/rezon-aki/dsh-streamfold/blob/main/screenshots/03-demo.gif?raw=true)
 
+> Recorded on 0.7.11; it does not show the setting added in 0.7.13, "When the answer fills the screen" (Stop and read / Settle on the prompt).
+
 ## Why it exists
 
 In a long conversation, tool calls and reasoning drown out the prose. The official Compact mode also stops folding while a session still has unloaded history, so it cannot help until everything is loaded. This plugin enhances the official transcript and folds on its own terms, independent of whether history has finished loading:
@@ -33,7 +35,7 @@ In a long conversation, tool calls and reasoning drown out the prose. The offici
 - **Answer longer than a screen.** Pick **Stop and read** in the top setting ("When the answer fills the screen"): while the answer streams, scrolling stops automatically once its top reaches the top of the page, leaving you at the answer's start to read it directly. The default is still **Settle on the prompt**.
 - **Settle on the prompt.** When a turn finishes, the view glides back to **the message that started it** — or, when "Keep LLM questions unfolded" is on and the turn contains an `ask_user_question` card, to the turn's **last question card**, auto-expanded (that is what needs your answer). Skipped if you scrolled away yourself. For 2 seconds after arrival it also corrects late layout shifts from images or code blocks.
 - **A quick navigation at the top.** The prompt of the turn you are reading sits in a bar fixed at the top of the conversation, one line with an ellipsis; it steps aside while the real row is on screen, and clicking it glides back to that message.
-- **Steady follow.** The bottom follow advances per frame; scrolling up stops it, and a "back to bottom" button appears once you are away. Scrolling inside a thinking window or a tool body no longer stops the follow by mistake.
+- **Steady follow.** The bottom follow advances per frame; scrolling up stops it, and a "back to bottom" button appears once you are away. Scrolling inside a thinking window or a tool body no longer stops the follow by mistake. Pressing the middle mouse button hands scrolling over at once (Windows auto-scroll) — it stays wherever you stop it; the same goes for touch and dragging the scrollbar.
 - **Search is handled too.** Folded content is still findable with Ctrl+F; while searching the plugin releases the scroll and does not pin to the bottom, and returning to the window tail or pressing back-to-bottom resumes the follow.
 - **Window sparks / forging.** Sparks along the bottom edge of the thinking window get brighter and denser with scroll speed; while the answer streams, each new chunk throws a spray of sparks from the writing head. Colour, density, speed and lifetime are configurable, and turning them off means they never run.
 
@@ -61,11 +63,13 @@ dsh plugin --profile web add https://github.com/rezon-aki/dsh-streamfold
 
 Restart the profile, then **refresh the browser page** (client code is injected at page load).
 
-Compatibility (`engines.dsh` in `package.json` is the single source of truth; the plugin panel and the market read it to judge compatibility):
+Compatibility (`engines.dsh` in `package.json` gates the DSH host; `dsh.compatibility.dsh` is what the panel and the market read — the three ranges must match, and `test/contract.mjs` asserts equality):
 
 | Plugin version | Supported DSH |
 | --- | --- |
-| 0.7.x (this release) | `>=0.2.1-rc.1 <0.3.0`; contract-level verified on **0.2.1-rc.4** (rc.2→rc.4 client bundle byte-identical + local host load), 0.2.0-rc.2 / 0.2.1-rc.2 listed as compatible |
+| 0.7.9+ (this release) | `>=0.2.1-rc.1 <0.3.0`; contract-level verified on **0.2.2-rc.2** (local host load + 47/47 gate), 0.2.1-rc.2 / 0.2.1-rc.4 listed as compatible (0.2.0-rc.2 belongs to the 0.7.0–0.7.8 row; 0.7.9+ no longer lists it) |
+| 0.7.0 – 0.7.8 | `>=0.2.0-rc.2` (no upper bound; 0.7.3 verified on 0.2.0-rc.2) |
+| 0.6.x | **never released**: no 0.6 tag on git and no 0.6.x on npm, so there is no compatibility data |
 | 0.5.0 | the 0.1.7 series |
 | 0.4.x | 0.1.5 and earlier |
 
@@ -81,7 +85,7 @@ Restart the profile and the official behaviour is back.
 
 ## Usage
 
-Settings → General → **Work details**: this row is provided by the plugin (the official row is hidden while ours is available; visibility only, reversible — on 0.2.1 the official "when to collapse work details" row is hidden too in Fold mode and restored in the official modes), with the official four modes plus **Fold**:
+Settings → General (**通用设置**) → **工作步骤展示** (Work details): this row is provided by the plugin (the official row is hidden while ours is available; visibility only, reversible — on 0.2.1 the official "when to collapse work details" row is hidden too in Fold mode and restored in the official modes), with the official four modes plus **Fold**:
 
 | Option | Behaviour |
 | --- | --- |
@@ -90,7 +94,7 @@ Settings → General → **Work details**: this row is provided by the plugin (t
 
 Choosing **Fold** parks the official mode on **Verbose**, so the official side neither folds nor groups anything and folding is done by this plugin alone (no double folding). The labels come from the official dictionary, so they follow the official wording.
 
-Dedicated settings page: Settings → **Streamfold** (every switch below lives there and applies immediately).
+Dedicated settings page: Settings → **流式折叠** (the settings UI is currently Chinese only; every switch below lives there and applies immediately).
 
 While running, only the newest thinking window opens automatically; **windows you opened yourself are never auto-collapsed**, and a superseded window folds back into a one-line summary after the "superseded grace" (2 s by default). Scrolling up stops the follow, and a "back to bottom" button appears once you are away (the same button serves the thinking windows and the main view).
 
@@ -149,6 +153,11 @@ When reporting an issue, attach your DSH version and the `__dshStreamfold.state(
 - After editing `lib/*.js`, reload the plugin and **refresh the page**.
 - Row anchors use official semantic attributes only: `[data-chat-flow]`, `[data-chat-flow-kind]`, `[data-chat-turn]`, `[data-disclosure-row][aria-expanded]`, `[data-variant=think]`, `[data-tool]`, `[data-sample=bash]`, `[class*=_thinkBody]`, `[class*=_bodyWrap]`, `[data-context-injection-body]` — never CSS module hashes.
 - Tests: `npm test` (`test/spark.mjs` 28 assertions + `test/contract.mjs` + `test/client-apply.mjs`), currently EXIT=0.
+- Verification: `npm run verify` runs the in-repo accept gate (`test/gates/accept.mjs`, shipped with the repo but not in the npm package; exit 0 green / 1 red / 2 usage error; layout described in the accept.mjs header and the probe files).
+
+## Release
+
+The npm package and the GitHub Release are published from the same source: push a `v*` tag, create the Release, and `.github/workflows/publish-npm.yml` runs on `release: published` — `npm test` → `npm publish` (OIDC Trusted Publishing) → `npm pack` → `gh release upload`. **From 0.7.16 on**, the Release carries two assets: the `npm pack` output `dsh-streamfold-<version>.tgz` (identical in content to the package on npm, for offline installs) and a stable-name copy `dsh-streamfold.tgz` (which backs `releases/latest/download/dsh-streamfold.tgz`, the stable link external directories use); a manual `workflow_dispatch` run has no tag, so it neither packs nor uploads one.
 
 ## License
 

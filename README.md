@@ -8,6 +8,8 @@
 
 ![演示（20 秒）：运行中只留最新思考窗，其余过程收成摘要，跑完滑回你的提问](https://github.com/rezon-aki/dsh-streamfold/blob/main/screenshots/03-demo.gif?raw=true)
 
+> 演示录制于 0.7.11，未覆盖 0.7.13 新增的「正文到顶时」设置（停下读正文 / 跑完回到提问处）。
+
 ## 为什么需要它
 
 长会话里，工具调用与思考过程会把正文淹掉；官方的「紧凑」档在会话还有未加载历史时会折叠失效，历史加载完之前帮不上忙。本插件在官方对话流上做展示增强，折叠按自己的规则走，不依赖历史是否加载完：
@@ -33,7 +35,7 @@
 - **正文超过一屏时。** 设置页最上面的「正文到顶时」点「**停下读正文**」那条：正文输出时到页面顶部自动停止滑动，停在正文开头方便直接阅读；默认仍是「跑完回到提问处」。
 - **跑完回到提问处。** 一轮结束，视图平滑滑回**你这轮那句话**的位置；开启「提问不入折叠」且这一轮里 LLM 问过你（`ask_user_question`）时，落点改在**这一轮最后那张提问卡**上并自动把它展开（要你答的是它）。你自己上滚过就不动你。到位后 2 秒内还会纠正图片/代码块迟到落版造成的偏移。
 - **顶端固定快速导航。** 读到哪一轮，会话顶端就固定一条快速导航（显示那一轮的提问，一行、超出省略）；它自己在屏幕上时自动让位，点它滑回那句发言。
-- **跟随够稳。** 底部跟随按帧推进；上滚即停跟，离底出现「回到底部」；在思考小窗或工具正文里滚动不会误触发「停止跟随」。
+- **跟随够稳。** 底部跟随按帧推进；上滚即停跟，离底出现「回到底部」；在思考小窗或工具正文里滚动不会误触发「停止跟随」。鼠标中键按下即交出滚动控制（Windows 自动滚动），松手停在哪就是哪；触摸/拖动滚动条同理。
 - **搜索也照顾。** 折叠的内容仍可被 Ctrl+F 搜到；搜索期间不抢滚动，滚回窗尾或点回底恢复。
 - **小窗火花 / 正文锻打。** 思考窗底部的火星随滚动速度变亮变密；正文流式写头每写一段砸出一扇火星。颜色、密度、速度、寿命都可调，关掉即完全不运行。
 
@@ -61,11 +63,13 @@ dsh plugin --profile web add https://github.com/rezon-aki/dsh-streamfold
 
 装完**重启 profile**，然后**刷新浏览器页面**（客户端代码在页面加载时注入）。
 
-兼容性（`package.json` 的 `engines.dsh` 是唯一真源，插件面板与市场也按它判断兼容）：
+兼容性（`package.json` 的 `engines.dsh` 供 DSH 启动门，`dsh.compatibility.dsh` 供插件面板与市场；三处范围必须同源，`test/contract.mjs` 断言相等）：
 
 | 插件版本 | 支持的 DSH |
 | --- | --- |
-| 0.7.x（本版） | `>=0.2.1-rc.1 <0.3.0`；契约面实测到 **0.2.1-rc.4**（rc.2→rc.4 客户端 bundle 逐字节一致 + 本机 rc.4 加载），0.2.0-rc.2 / 0.2.1-rc.2 登记为兼容 |
+| 0.7.9+（本版） | `>=0.2.1-rc.1 <0.3.0`；契约面实测到 **0.2.2-rc.2**（本机宿主加载 + 47/47 门禁），0.2.1-rc.2 / 0.2.1-rc.4 登记为兼容（0.2.0-rc.2 属于 0.7.0–0.7.8 行，0.7.9+ 不再登记） |
+| 0.7.0 – 0.7.8 | `>=0.2.0-rc.2`（无上界；0.7.3 实测 0.2.0-rc.2） |
+| 0.6.x | **无发布**：git tag 与 npm 上都没有 0.6 版本，无兼容数据 |
 | 0.5.0 | 0.1.7 系列 |
 | 0.4.x | 0.1.5 及更早 |
 
@@ -149,6 +153,11 @@ __dshStreamfold.dispose()        // 撤掉全部注入（幂等；卸载后刷�
 - 改完 `lib/*.js` 后重载插件，并**刷新浏览器页面**。
 - 行锚点全部用官方语义属性：`[data-chat-flow]`、`[data-chat-flow-kind]`、`[data-chat-turn]`、`[data-disclosure-row][aria-expanded]`、`[data-variant=think]`、`[data-tool]`、`[data-sample=bash]`、`[class*=_thinkBody]`、`[class*=_bodyWrap]`、`[data-context-injection-body]`——不用 CSS module 哈希。
 - 测试：`npm test`（`test/spark.mjs` 28 断言 + `test/contract.mjs` + `test/client-apply.mjs`），当前 EXIT=0。
+- 验收：`npm run verify` 跑仓库内的 accept 门禁（`test/gates/accept.mjs`，随仓库提供、不进 npm 包；退出码 0 全绿 / 1 有红 / 2 用法错误，布局见 accept.mjs 头部注释与各 probe 说明）。
+
+## 发版
+
+npm 包与 GitHub Release 同源发布：打 `v*` tag 建 Release，`.github/workflows/publish-npm.yml` 在该 Release 发布事件上跑 `npm test` → `npm publish`（OIDC Trusted Publishing）→ `npm pack` → `gh release upload`。**0.7.16 起**，Release 附带两个资产：`npm pack` 产物 `dsh-streamfold-<version>.tgz`（与 npm 上同版本的包内容一致，供离线安装）和它的稳定名副本 `dsh-streamfold.tgz`（供 `releases/latest/download/dsh-streamfold.tgz`，这是外部目录沿用的稳定链接）；手动 `workflow_dispatch` 运行没有 tag，不产、不传资产。
 
 ## License
 

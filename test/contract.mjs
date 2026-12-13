@@ -108,6 +108,43 @@ assert.ok(Array.isArray(manifest.files) && manifest.files.length > 0, '必须声
 assert.equal(typeof manifest.dsh.compatibility.dsh, 'string', '必须声明 DSH 范围（商城读 dsh.compatibility.dsh，不是 dsh.engines.dsh）')
 assert.ok(Object.keys(manifest.dsh.compatibility.dshReleases).length > 0, '必须声明逐版本 dshReleases 矩阵')
 assert.ok(Object.values(manifest.dsh.compatibility.dshReleases).includes('compatible'), 'dshReleases 里至少要有一个 compatible')
+
+/* 三份引擎范围必须同源（A4）：顶层供 DSH 启动门，compatibility 供市场/面板 */
+assert.deepEqual(
+  [manifest.engines.dsh, manifest.dsh.engines.dsh, manifest.dsh.compatibility.dsh],
+  [manifest.engines.dsh, manifest.engines.dsh, manifest.engines.dsh],
+  'engines.dsh / dsh.engines.dsh / dsh.compatibility.dsh 三处必须相等'
+)
+
+/* dshReleases 每个键都必须落进 engines.dsh 的 >= 下限（A2）。最小 semver 子集，够比较 0.2.1-rc.1 这类预发布 */
+const parseSemver = (v) => {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(v)
+  assert.ok(m, `不是合法 semver：${v}`)
+  return { core: [m[1], m[2], m[3]].map(Number), pre: m[4] ? m[4].split('.') : [] }
+}
+const cmpPre = (a, b) => {
+  const an = /^\d+$/.test(a), bn = /^\d+$/.test(b)
+  if (an && bn) return Number(a) - Number(b)
+  if (an !== bn) return an ? -1 : 1
+  return a === b ? 0 : a < b ? -1 : 1
+}
+const cmpSemver = (x, y) => {
+  const a = parseSemver(x), b = parseSemver(y)
+  for (let i = 0; i < 3; i += 1) if (a.core[i] !== b.core[i]) return a.core[i] - b.core[i]
+  if (!a.pre.length || !b.pre.length) return b.pre.length - a.pre.length
+  for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i += 1) {
+    if (a.pre[i] === undefined) return -1
+    if (b.pre[i] === undefined) return 1
+    const d = cmpPre(a.pre[i], b.pre[i])
+    if (d) return d
+  }
+  return 0
+}
+const floor = manifest.dsh.compatibility.dsh.match(/>=\s*(\S+)/)?.[1]
+assert.ok(floor, `engines.dsh 缺少 >= 下限：${manifest.dsh.compatibility.dsh}`)
+for (const key of Object.keys(manifest.dsh.compatibility.dshReleases)) {
+  assert.ok(cmpSemver(key, floor) >= 0, `dshReleases 键 ${key} 低于 engines.dsh 下限 ${floor}`)
+}
 assert.equal(typeof manifest.dsh.bundle.patch, 'string', '必须声明 dsh.bundle.patch')
 assert.equal(manifest.repository.url.replace(/^git\+/, '').replace(/\.git$/, ''), 'https://github.com/rezon-aki/dsh-streamfold', 'manifest 仓库地址必须与 canonical 仓库一致')
 assert.deepEqual(Object.keys(manifest.dependencies ?? {}), [], '不允许运行依赖')
