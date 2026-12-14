@@ -174,9 +174,18 @@ check("R2b 复现：无输入进 reader 的已知窗口（容器瞬时缺失 ⇒
   console.log("    R2b writer=" + g.writer + " reason=" + g.releaseReason + " gap=" + Math.round(gap) + " anchor=" + S.scroller.hasAttribute("data-dshsf-anchor"));
   eq(g.writer, "reader", "reset 窗口内无输入会停在读者态（现状；症状 1 需报告人确认 releaseReason）");
   ok(gap > 300, "视图停在旧位置：gap=" + gap);
-  ok(S.scroller.hasAttribute("data-dshsf-anchor"), "读者态锚定属性应在");
+  ok(!S.scroller.hasAttribute("data-dshsf-anchor"), "跟尾中的 reset 窗口不挂锚定属性（否则加载中的布局变化会被浏览器锚定演成「先上后下」）");
   env.protoSet(S.scroller, floorOf(S.scroller)); T.ensureTickLoop(); env.pump(4);
   eq(T.get().writer, "us", "读者回底一次即自愈");
+});
+
+check("R2c 读者态下的 reset（恢复阅读位置）仍挂锚定属性", () => {
+  const env = load(SRC, HOOK); const S = makeScene(env, { scrollHeight: SH, clientHeight: CH }); const T = env.win.__sf;
+  atFloor(env, S, T);
+  up20(env, S, T);                               // 读者态：属性应在
+  ok(S.scroller.hasAttribute("data-dshsf-anchor"), "读者态应先有锚定属性");
+  T.release("reset");                            // 已在读者位 ⇒ 只记原因，不改锚定
+  ok(S.scroller.hasAttribute("data-dshsf-anchor"), "读者态下的 reset 不得摘掉锚定属性（恢复阅读位置仍要原生锚定）");
 });
 
 /* ---- R3：官方档不接管 ---- */

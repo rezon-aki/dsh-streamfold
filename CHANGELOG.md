@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- 修复：切到在跑的会话时，若切换前本在跟尾，reset 窗口内不再给新容器挂读者态原生锚定（`[data-dshsf-anchor]`）——避免新会话加载/折叠时的布局变化被浏览器锚定演成「先向上一点再回到底部」；官方把阅读位置恢复到中途（非底部）或原本就在读者态时照旧挂上，读者锚定补偿不丢（#7 后续）。
 - 治理：发布物清零探针——移除控制面上的火花 `fx` 出口与 `stats()`（含锤数计数器 `cost.strikes`），控制面只剩 state/set/scan/get/chooseDisplay/dispose；测试侧的火花读数改由门禁在源码副本里注入（`test/gates/harness/sparkprobe.mjs`），`static-check` 改为断言这些契约不得回到产品。探测与性能判读一律走浏览器性能工具或 `dsh-streamfold-dev`。
 - 治理（P3 收口）：删死代码（`navT0`、`followHeight`、`frameSh`、未用的 `assistantRows`、`release()` 里空的 `sc`、`pinTick` 包装）与失效注释；`--dshsf-h` 兜底改取 `DEFAULTS.windowHeight`（CSS 初始值同步 360）；数字输入按 UI 声明的范围夹紧；`dispose` 补齐官方行 observer 与样式节点回收；同一代同一失败出口只报一次；排队帧/observer 早退补 `document.hidden` 与 `disposed`；置顶条补 `role`/`tabindex`/键盘激活；DOM 契约补 `Q_REPLY`/`BODY_WRAP` 常量；删 `[data-dshsf-textwindow]` 历史残留（探针同步）。
 - 测试 / CI：`static-check` 与 `motion-fixture` 缺参默认测 live（不再静默验证冻结夹具）；`real-anchor` 装置缺失改走 `finally` 收摊并退出 2（不再跳过收摊）；spark 的墙钟阈值默认只告警（`SF_STRICT_TIMING=1` 才判红）；workflow 固定 action commit SHA 与 npm 大版本、加 `concurrency`/`timeout-minutes`、校验 tag 与 `package.json` 版本一致、prerelease 发 `next` 频道。
