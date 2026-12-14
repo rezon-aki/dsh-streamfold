@@ -255,7 +255,7 @@ function runF3(srcPath) {
   const anchors = T.sparkAnchors();
   const forgeEl = anchors.forge, focusEl = anchors.focus;
   if (!forgeEl || !focusEl) return { setup: "no spark anchors", anchors: { forge: !!forgeEl, focus: !!focusEl } };
-  const fxMod = env.win.__dshStreamfold.fx;
+  const fxMod = env.win.__sf.sparks;
   const live = T.liveWindows();
   // 先写 20 帧：火星进入「有粒子 + 热」态（供回屏预算对照）
   for (let i = 0; i < 20; i += 1) {
@@ -330,7 +330,7 @@ function runF5(srcPath) {
   T.setAllowAnim(false);
   T.setSettings({ pinPrompt: false });
   T.scanStructure(); env.pump(2); T.scanStructure(); env.pump(6);
-  const fxMod = env.win.__dshStreamfold.fx;
+  const fxMod = env.win.__sf.sparks;
   fxMod.reset();                       // 火星状态清零，scan 重新挂 forge 锚点
   T.scanStructure(); env.pump(4);
   env.pump(30);                        // 夹具时钟从 0 起：推进 500ms 让"无文本变化 >350ms"成立（真实 performance.now() 早已 >350ms）
@@ -384,7 +384,7 @@ function runF4(srcPath) {
   if (live.length === 0 || !w) return { setup: "no live window" };
   w.clientHeight = 120; w.scrollHeight = 300;      // 活动窗：贴底收敛（writer=us）
   T.ensureTickLoop(); env.pump(80);
-  env.win.__dshStreamfold.fx.setOptions({ on: false, forge: false });
+  env.win.__sf.sparks.setOptions({ on: false, forge: false });
   env.pump(200);                                   // 火星烧完、帧循环收敛
   // 主容器停在离底 20px（不触底接回、也不点亮 jumpgate），交权给读者
   scene.scroller._scroll.top = scene.scroller.scrollHeight - scene.scroller.clientHeight - 20;

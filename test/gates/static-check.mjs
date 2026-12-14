@@ -343,9 +343,11 @@ for (const g of PROBE_GLOBALS) assert.equal(src.includes(g), false, "诊断符�
 assert.equal(count(/console\.log\(|console\.info\(|console\.warn\(/), 0, "常规日志（log/info/warn）必须全剥离");
 assert.equal(count(/console\.error\(/), 1, "只允许失败路径 console.error 一处（client half failed）");
 assert.ok(src.includes('console.error("[streamfold] client half failed: " + label, error)'), "失败路径 console.error 必须保留（异常可见性不能丢）");
-// 火花模块自己的 const cost={strikes} 是 test/spark.mjs 的功能契约，不属于探针：只允许这一处 cost。
-assert.ok(src.includes("const cost = { strikes: 0 };"), "火花模块的 cost.strikes 必须保留（test/spark.mjs 契约）");
-assert.equal(count(/cost\.(?:frames|tickMs|scans|scanMs|lastMs|maxMs|phases|counts|worst|lastError|pinMs|pinFrames)/), 0, "热路径 cost 聚合必须全删（只保留火花 strikes）");
+// 产品本体不带任何测试契约/探针：火花 stats() 与 fx 出口只在测试侧注入（test/gates/harness/sparkprobe.mjs）。
+assert.ok(!src.includes("const cost = { strikes: 0 };"), "火花 cost.strikes 契约必须留在测试侧，产品不带测试探针");
+assert.ok(!/function stats\(\)/.test(src), "stats() 探针必须移出产品");
+assert.ok(!src.includes("fx: sparks") && !/\bfx:\s/.test(src), "控制面不得暴露 fx（火花测试契约）");
+assert.equal(count(/cost\.(?:frames|tickMs|scans|scanMs|lastMs|maxMs|phases|counts|worst|lastError|pinMs|pinFrames|strikes)/), 0, "热路径 cost 聚合必须全删");
 assert.ok(src.includes("window.__dshStreamfold = { scan, set: setSettings, get: snapshot, chooseDisplay, state:"), "window.__dshStreamfold 控制面必须保留（宿主人机控制面，非探针）");
 ok.push("C8：诊断/探针/日志负向锚点全绿（无 __sfDiag/别名/diagFn、无 hotRows、无 console.log/info/warn、热路径 cost 已删、控制面保留）");
 

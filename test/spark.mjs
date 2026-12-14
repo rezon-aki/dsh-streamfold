@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { instrumentSparkSource } from "./gates/harness/sparkprobe.mjs";
 
 /* 从真实 client.js 抽出「火星特效」整节（不是复制粘贴：测的就是要发布的那段源码） */
 const bundle = readFileSync(process.env.SF_SRC || new URL("../lib/client.js", import.meta.url), "utf8");
@@ -7,7 +8,7 @@ const endMark = "const sparks = createSparkFx();";
 const start = bundle.indexOf(head);
 const end = bundle.indexOf(endMark, start) + endMark.length;
 if (start < 0 || end < start) throw new Error("找不到火星特效节");
-const section = bundle.slice(start, end);
+const section = instrumentSparkSource(bundle.slice(start, end));
 
 /* ---- 迷你 DOM + canvas2d：只实现这段源码用到的面，同时记录绘图调用 ---- */
 let ops = { clear: 0, stroke: 0, beginPath: 0, setTransform: 0, resize: 0 };

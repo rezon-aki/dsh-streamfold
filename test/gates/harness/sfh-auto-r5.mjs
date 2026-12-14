@@ -13,6 +13,7 @@
  * 只读：不改 lib/client.js，只在 vm 沙箱里给 DOM 桩加计数。
  * 双份快照：工作区 .scratch/perf-round3/bench/sfh-auto.mjs 与 repo .scratch/rebuild/sfh-auto.mjs 内容一致。
  */
+import { instrumentSparkSource } from "./sparkprobe.mjs";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
@@ -70,6 +71,7 @@ const NL = String.fromCharCode(10);
  */
 export const HOOK = [
   "window.__sf = {};",
+  "  window.__sf.sparks = sparks;",
   "(function () {",
   "  const P = __PF;",
   "  window.__sf.scans = 0;",
@@ -591,7 +593,7 @@ export function load(sourcePath, hook = "", opts = {}) {
   if (!source.includes(anchor)) throw new Error("anchor not found: " + anchor);
   const hookText = typeof hook === "function" ? hook(source) : String(hook || "");
   const env = buildSandbox(opts);
-  const hooked = source.replace(anchor, hookText + String.fromCharCode(10) + anchor);
+  const hooked = instrumentSparkSource(source.replace(anchor, hookText + String.fromCharCode(10) + anchor));
   vm.runInContext(hooked, env.sandbox, { filename: sourcePath });
   if (!env.win.__captured) throw new Error("factory not registered");
   env.exports = env.win.__captured(REACT_REQUIRE);

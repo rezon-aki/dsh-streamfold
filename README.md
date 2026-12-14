@@ -136,7 +136,7 @@ dsh plugin --profile web remove dsh-streamfold
 
 ## 诊断
 
-浏览器控制台（`__dshStreamfold` 是本插件公开的控制面/调试入口，其中 `fx` 为火花测试契约；本体不含日志、探针或逐帧采样）：
+浏览器控制台（`__dshStreamfold` 是控制入口；本体不含日志、探针、测试契约或逐帧采样，排障用浏览器性能工具或 `dsh-streamfold-dev`）：
 
 ```js
 __dshStreamfold.state()          // 当前设置 + 官方「工作步骤展示」取值快照

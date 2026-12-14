@@ -136,7 +136,7 @@ Settings live in browser localStorage, scoped to the DSH page origin.
 
 ## Diagnostics
 
-Browser console (`__dshStreamfold` is the public control/debug surface; `fx` is the spark test contract; the product has no logging, probes, or frame sampling):
+Browser console (`__dshStreamfold` is the control surface; the product carries no logging, probes, test contracts, or frame sampling — troubleshoot with browser performance tools or `dsh-streamfold-dev`):
 
 ```js
 __dshStreamfold.state()          // current settings + official "Work details" snapshot

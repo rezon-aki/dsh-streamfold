@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- 治理：发布物清零探针——移除控制面上的火花 `fx` 出口与 `stats()`（含锤数计数器 `cost.strikes`），控制面只剩 state/set/scan/get/chooseDisplay/dispose；测试侧的火花读数改由门禁在源码副本里注入（`test/gates/harness/sparkprobe.mjs`），`static-check` 改为断言这些契约不得回到产品。探测与性能判读一律走浏览器性能工具或 `dsh-streamfold-dev`。
 - 治理（P3 收口）：删死代码（`navT0`、`followHeight`、`frameSh`、未用的 `assistantRows`、`release()` 里空的 `sc`、`pinTick` 包装）与失效注释；`--dshsf-h` 兜底改取 `DEFAULTS.windowHeight`（CSS 初始值同步 360）；数字输入按 UI 声明的范围夹紧；`dispose` 补齐官方行 observer 与样式节点回收；同一代同一失败出口只报一次；排队帧/observer 早退补 `document.hidden` 与 `disposed`；置顶条补 `role`/`tabindex`/键盘激活；DOM 契约补 `Q_REPLY`/`BODY_WRAP` 常量；删 `[data-dshsf-textwindow]` 历史残留（探针同步）。
 - 测试 / CI：`static-check` 与 `motion-fixture` 缺参默认测 live（不再静默验证冻结夹具）；`real-anchor` 装置缺失改走 `finally` 收摊并退出 2（不再跳过收摊）；spark 的墙钟阈值默认只告警（`SF_STRICT_TIMING=1` 才判红）；workflow 固定 action commit SHA 与 npm 大版本、加 `concurrency`/`timeout-minutes`、校验 tag 与 `package.json` 版本一致、prerelease 发 `next` 频道。
 - 测试卫生：`npm run verify` 的临时产物不再无界增长——探针的负向变体改写进本次 `runDir`（`SF_TMP`）随跑随清；`accept` 开跑先清 `tmp/` 根级残留与 1 小时前的崩溃 `runDir`；`logs` 只留最近 5 次运行。实测本机 `.scratch/verify/tmp` **495 MB → 420 KB**、`logs` **42 MB → 2.1 MB**（清理 9,078 个旧日志）。

@@ -226,7 +226,7 @@ assert.ok(api, 'apply() 跑完没有挂出 window.__dshStreamfold')
 for (const key of ['scan', 'set', 'get', 'chooseDisplay', 'state', 'dispose']) {
   assert.equal(typeof api[key], 'function', '调试出口缺函数：' + key)
 }
-assert.ok(api.fx, '调试出口缺 fx（火花调参入口）')
+assert.equal(api.fx, undefined, '控制面不得再挂测试用 fx（探测走浏览器工具或 dsh-streamfold-dev）')
 assert.doesNotThrow(() => api.scan(), 'scan() 在空 DOM 下抛错')
 assert.doesNotThrow(() => api.get(), 'get() 在空 DOM 下抛错')
 for (const key of ['probe', 'rows', 'stats']) {

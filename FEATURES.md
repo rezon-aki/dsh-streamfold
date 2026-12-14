@@ -1,6 +1,6 @@
 # dsh-streamfold —— 功能与边界清单
 
-> 功能矩阵按 **0.7.3 历史基线**描述：`lib/client.js` sha256 `697dde75894639930a971419bfee652c1c52bb3114b41519e7a44d242c7422c3` / 3811 行 / 258950 B；`package.json` `0.7.3`。当前发布 **0.7.16**（registry 0.7.16 / gitHead `4cfcede`，2026-12-13；#7/#5/#8 + 治理与审计收口已随此版发布）；工作树另有 P3 清理（未发布，`lib/client.js` **257804 B / 3818 行 / sha256 `4534e8ad…`**，47/47 门禁，matrix-4534e8ad）见 HANDOFF/CHANGELOG；`lib/index.js` 12 行占位。
+> 功能矩阵按 **0.7.3 历史基线**描述：`lib/client.js` sha256 `697dde75894639930a971419bfee652c1c52bb3114b41519e7a44d242c7422c3` / 3811 行 / 258950 B；`package.json` `0.7.3`。当前发布 **0.7.16**（registry 0.7.16 / gitHead `4cfcede`，2026-12-13；#7/#5/#8 + 治理与审计收口已随此版发布）；工作树另有 P3 清理 + 探针清零（未发布，`lib/client.js` **257257 B / 3810 行 / sha256 `ca1a9229…`**，47/47 门禁，matrix-ca1a9229）见 HANDOFF/CHANGELOG；`lib/index.js` 12 行占位。
 > 插件形态：DSH Web 客户端的**纯展示增强**。宿主半区只是让客户端模块系统找到浏览器半区的条目（不读写文件、不注册路由、不导出 Config）；**全部功能在浏览器半区 `lib/client.js`**。
 
 ## 0. 一句话
@@ -117,8 +117,8 @@
 |---|---|---|
 | L1 | `__dshStreamfold.state()` | 当前设置 + 官方「工作步骤展示」取值快照 |
 | L2 | `__dshStreamfold.set({...})` / `scan()` / `dispose()` | 运行时改设置 / 立即重扫一次 / 撤掉控制器与注入的样式/视觉/监听（`dispose` 幂等；`slots` 由宿主随卸载回收） |
-| L3 | 逐帧追踪 / 成本聚合 | 0.7.10 起全部移出本体：由独立开发插件 `dsh-streamfold-dev` 在浏览器侧自采样（rAF 帧、长任务、MutationObserver 速率、内存），或直接用 DevTools/CDP 测量；**发布物无日志/自动探针/逐帧采样**（控制面 `__dshStreamfold` 保留，其中 `fx.stats()` 为火花测试契约） |
-| L4 | 聚合报表 `probe()/rows()/stats()` | 0.7.5 起已从本体迁出，发布物中不存在（仅测试契约所需的火花 `fx.stats()` 随控制面保留） |
+| L3 | 逐帧追踪 / 成本聚合 | 0.7.10 起全部移出本体：由独立开发插件 `dsh-streamfold-dev` 在浏览器侧自采样（rAF 帧、长任务、MutationObserver 速率、内存），或直接用 DevTools/CDP 测量；**发布物无日志/自动探针/测试契约/逐帧采样**（控制面 `__dshStreamfold` 只剩 state/set/scan/get/chooseDisplay/dispose） |
+| L4 | 聚合报表 `probe()/rows()/stats()` | 0.7.5 起已从本体迁出，发布物中不存在（火花的测试读数也改由门禁在自己的源码副本里注入，产品不带） |
 | L5 | `npm test` | `test/spark.mjs`（28 断言）+ `test/contract.mjs` + `test/client-apply.mjs`；当前 EXIT=0 |
 | L6 | 验收矩阵与自检 | 维护者本地的 PASS/FAIL 验收矩阵（2026-12-13：**47/47**，含 #7/#5/#8 新增探针、契约常量门禁与审计收口的 probe-native-hold / probe-removal，matrix-fe710c8e.json；0.7.12 时 34/34、0.7.14 42/42、0.7.15 未重跑全套为历史）+ `--selftest` 负向对照；错峰/瞬时契约与活动窗吸附另有专项装置 |
 
