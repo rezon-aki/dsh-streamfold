@@ -1,6 +1,6 @@
 # dsh-streamfold —— 功能与边界清单
 
-> 功能矩阵按 **0.7.3 历史基线**描述：`lib/client.js` sha256 `697dde75894639930a971419bfee652c1c52bb3114b41519e7a44d242c7422c3` / 3811 行 / 258950 B；`package.json` `0.7.3`。当前发布 **0.7.16**（registry 0.7.16 / gitHead `4cfcede`，2026-12-13；#7/#5/#8 + 治理与审计收口已随此版发布）；工作树另有 P3 清理 + 探针清零（未发布，`lib/client.js` **257909 B / 3818 行 / sha256 `9fc2b688…`**，47/47 门禁，matrix-9fc2b688）见 HANDOFF/CHANGELOG；`lib/index.js` 12 行占位。
+> 功能矩阵按 **0.7.3 历史基线**描述：`lib/client.js` sha256 `697dde75894639930a971419bfee652c1c52bb3114b41519e7a44d242c7422c3` / 3811 行 / 258950 B；`package.json` `0.7.3`。当前发布 **0.7.17**（registry 0.7.17 / gitHead 见 HANDOFF，2026-12-14；P3 剩余项 + 探针清零 + 测试装置瘦身 + #7 reset 锚定）；`lib/client.js` **258527 B / 3822 行 / sha256 `83f9b513…`**，50/50 门禁，matrix-83f9b513）见 HANDOFF/CHANGELOG；`lib/index.js` 12 行占位。
 > 插件形态：DSH Web 客户端的**纯展示增强**。宿主半区只是让客户端模块系统找到浏览器半区的条目（不读写文件、不注册路由、不导出 Config）；**全部功能在浏览器半区 `lib/client.js`**。
 
 ## 0. 一句话
@@ -16,9 +16,9 @@
 | A1 | 非运行轮次全量折叠 | 开（`foldHistory`） | 过程行收成一条 **「已折叠 N 行 · 点击展开」** 条；点它展开/收起 |
 | A2 | 「折叠」档（插件自己的设置行） | 默认档（`mode: "fold"`） | 本插件「工作步骤展示」行 = 官方四档 + 折叠；选折叠时官方自动停在**完全展开**，两层折叠不打架 |
 | A3 | 手动展开状态按轮记忆 | — | `manualState`（按 turn）；扫描不会把用户手动展开的轮次折回去 |
-| A4 | 展开/收起动画 | 开（`animations`） | 高度逐帧推进，不用固定 CSS transition；关掉则全部瞬时 |
+| A4 | 展开/收起动画 | 开（`animations`） | 三处高度动画统一走 `animateHeight`：收起/关闭 200ms、行展开 340ms（行高 >1200px 直接展开），逐帧推进、不用固定 CSS transition；关掉则全部瞬时 |
 | A5 | 旧窗折叠宽限 | 2 秒（`supersedeDelay`，0~60） | 新的思考窗出现后，旧窗再等这么久才自动折回一行摘要 |
-| A6 | 折叠内容不参与渲染 | — | 折叠行用 `hidden="until-found"`（内容仍在、跳过渲染），长会话的主要性能来源，同时可被 Ctrl+F 搜到 |
+| A6 | 折叠内容不参与渲染 | — | 折叠行用 `hidden="until-found"`（内容仍在、跳过渲染），长会话的主要性能来源，同时可被 Ctrl+F 搜到；FULL 扫描跳过已折叠/隐藏行的 THINK 查询（展开该行时再收思考摘要，行内摘要保持） |
 | A7 | 收起错峰：从下往上，每 3 行一组 | — | `FOLD_CHUNK = 3` / `FOLD_CHUNK_MS = 70`；组间 70ms |
 | A8 | 展开错峰：从上往下，每 3 行一组 | — | 与收起方向相反、节奏相同（`unfoldBatch`）；错峰路径不消耗同帧动画配额，40 行也能全部展完 |
 | A9 | 「瞬时」判据＝场景，不是行数 | — | 本批覆盖 **≥2 个轮次**（`data-chat-turn` 去重；加载、切会话、全量重排）⇒ 瞬时；**单轮一律错峰**，哪怕 40+ 行；单轮只保留时长护栏 `ceil(行数/3)×70ms > 2000ms`（≥85 行）才瞬时。行折叠与行内思考摘要批同判据 |
@@ -56,7 +56,7 @@
 | E3 | 一个滑行器 | `slide()` 是唯一移动律，主容器与小窗共用（指数追赶 + 精确落点） |
 | E4 | 全接管官方吸附（除官方档） | `writer=us` 吞官方贴底写；`reader` 态与 `goal=none` 也吞；**`releaseReason === "reset"`（会话切换/容器变更/视图卸载）例外放行**；官方档全部放行 |
 | E5 | 读者优先 | 真实输入（主容器上的滚轮/触摸/滚动条/翻页键/鼠标中键自动滚动）即撒手，读到末端自动取回；中键闩常驻到位置真的移动（误按后滚轮/回底即恢复） |
-| E6 | 会话切换 / 视图卸载复位 | 侦听 `[data-conversation-session]` 变化，立刻复位跟随/折叠/提问卡登记等状态；**切 view tab 只卸载 Chat（`[data-chat-flow]` 消失、滚动容器不卸载）**同样按会话边界处理：丢容器绑定 + `release("reset")`，回来时官方恢复位置那笔放行，在末端则 rearm 继续跟尾 |
+| E6 | 会话切换 / 视图卸载复位 | 侦听 `[data-conversation-session]` 变化，立刻复位跟随/折叠/提问卡登记等状态；运动态复位并入 `resetRuntimeCaches`（卸载/新代/换容器后写权、目标、导航、闩、速度全部归零）；**切 view tab 只卸载 Chat（`[data-chat-flow]` 消失、滚动容器不卸载）**同样按会话边界处理：丢容器绑定 + `release("reset")`，回来时官方恢复位置那笔放行，在末端则 rearm 继续跟尾 |
 | E7 | 嵌套滚动不误判为主容器接管 | 在思考小窗、工具正文、穿插正文、上下文注入正文里滚动不释放主容器；滚到该嵌套区域**滚动边界**后继续滚，才交给主容器链式滚动。边界判定用「目标到嵌套区域根之间最近的可滚元素」（computed `overflowY ∈ auto\|scroll`）；命中的是不可滚包装层则维持早退；触摸/无 delta/纯横向 wheel 方向不可知 ⇒ 一律早退 |
 | E8 | 读者态原生锚定（E4 的例外口） | 读者持写权（含 F0 松手）且折叠档：主容器带 `data-dshsf-anchor`，`[data-chat-flow]` 的 `overflow-anchor:none` 被覆盖为 `auto` ⇒ 位置基准交给浏览器（读者可见处），折叠等布局变化不再逐帧补写；交回写权/官方档/容器消失即摘 |
 
@@ -119,8 +119,8 @@
 | L2 | `__dshStreamfold.set({...})` / `scan()` / `dispose()` | 运行时改设置 / 立即重扫一次 / 撤掉控制器与注入的样式/视觉/监听（`dispose` 幂等；`slots` 由宿主随卸载回收） |
 | L3 | 逐帧追踪 / 成本聚合 | 0.7.10 起全部移出本体：由独立开发插件 `dsh-streamfold-dev` 在浏览器侧自采样（rAF 帧、长任务、MutationObserver 速率、内存），或直接用 DevTools/CDP 测量；**发布物无日志/自动探针/测试契约/逐帧采样**（控制面 `__dshStreamfold` 只剩 state/set/scan/get/chooseDisplay/dispose） |
 | L4 | 聚合报表 `probe()/rows()/stats()` | 0.7.5 起已从本体迁出，发布物中不存在（火花的测试读数也改由门禁在自己的源码副本里注入，产品不带） |
-| L5 | `npm test` | `test/spark.mjs`（28 断言）+ `test/contract.mjs` + `test/client-apply.mjs`；当前 EXIT=0 |
-| L6 | 验收矩阵与自检 | 维护者本地的 PASS/FAIL 验收矩阵（2026-12-13：**47/47**，含 #7/#5/#8 新增探针、契约常量门禁与审计收口的 probe-native-hold / probe-removal，matrix-fe710c8e.json；0.7.12 时 34/34、0.7.14 42/42、0.7.15 未重跑全套为历史）+ `--selftest` 负向对照；错峰/瞬时契约与活动窗吸附另有专项装置 |
+| L5 | `npm test` | `test/spark.mjs`（27 断言）+ `test/contract.mjs` + `test/client-apply.mjs`；当前 EXIT=0 |
+| L6 | 验收矩阵与自检 | 维护者本地的 PASS/FAIL 验收矩阵（2026-12-14：**50/50**，含 #7/#5/#8 新增探针、契约常量门禁、审计收口的 probe-native-hold / probe-removal、P3 剩余项的 probe-p3rest / probe-p3search / probe-p3anim，matrix-83f9b513.json；0.7.12 时 34/34、0.7.14 42/42、0.7.15 未重跑全套为历史）+ `--selftest` 负向对照；错峰/瞬时契约与活动窗吸附另有专项装置 |
 
 ## 2. 设置项全表（22 项）
 
@@ -160,12 +160,12 @@
 | DOM 契约 | 优先靠官方语义属性定位：`[data-chat-flow]`、`[data-chat-flow-kind]`、`[data-chat-turn]`、`[data-disclosure-row][aria-expanded]`、`[data-variant=think]`、`[data-tool]`、`[data-sample=bash]`、`[class*=_thinkBody]`、`[class*=_bodyWrap]`、`[data-context-injection-body]`、`[data-conversation-session]`。不使用 CSS module 哈希；少数官方稳定的 class 片段（`_thinkBody` / `_bodyWrap` / `_bodyScroll`）作兜底 |
 | 兼容声明 | 顶层 `engines.dsh` / `dsh.engines.dsh` / `dsh.compatibility.dsh` 三处同源 `>=0.2.1-rc.1 <0.3.0`（DSH 启动门读顶层，插件面板与市场读 compatibility；`test/contract.mjs` 断言三处相等）；`dshReleases` 精确矩阵 = `0.2.1-rc.2` / `0.2.1-rc.4` / `0.2.2-rc.2`（`0.2.0-rc.2` 属 0.7.0–0.7.8 历史行，低于下限，0.7.9+ 不再登记）；实测 `0.2.1-rc.2`（2026-10-17 契约面 + 真机复核）、`0.2.1-rc.4`（2026-11-02 契约面 rc.2→rc.4 包级 diff + 本机 rc.4 host）、`0.2.2-rc.2`（2026-12-13 本机宿主加载 + 47/47 门禁）；`0.2.0-rc.2` 为 0.7.3 时代实测（历史行） |
 | 加载 | 改 `lib/*.js` 后重载插件 + **刷新浏览器页面** |
-| 验收 | `npm test`；另有维护者本地的验收矩阵（**47/47**，2026-12-13）与专项负向对照装置 |
+| 验收 | `npm test`；另有维护者本地的验收矩阵（**50/50**，2026-12-14）与专项负向对照装置 |
 
 ## 4. 功能边界与残余（不要误读成「没缺陷」）
 
 1. **自动展开点击目标的 `[aria-expanded]` 兜底（未修）**：`disclosureTarget` 的第二兜底是 `[aria-expanded]`（没有裸 `button` 兜底）；风险是根内其它可展开控件（设置区 / 工具卡）可能被命中，表现为自动展开偶发点错。真机触发未取证。
-2. **扫描仍有残余全树查询**：本轮消除了行列表/running 标记/卡片计数的重复查询；`syncTurns` 的提问保留判定与折叠摘要直查仍是每次扫描的主查询（12 轮夹具下 `ask_user_question` ≈36、`question-reply` ≈24、`_thinkBody` ≈24 次/扫描）。
+2. **扫描仍有残余全树查询**：本轮消除了行列表/running 标记/卡片计数的重复查询，FULL 扫描也不再查已折叠/隐藏行的 THINK；`syncTurns` 的提问保留判定与折叠摘要直查仍是每次扫描的主查询（12 轮夹具下 `ask_user_question` ≈36、`question-reply` ≈24、`_thinkBody` ≈24 次/扫描；折叠行所占份额已移除）。
 3. **诊断面已全部移出本体（0.7.10）**：发布物不含 `__sfDiag()` / `probe()` / 逐帧轨迹 / 成本计数等任何诊断入口，也不打常规日志（仅保留失败路径的 `console.error`）；排障数据由 `dsh-streamfold-dev` 自采样或 DevTools/CDP 提供。原「`readCount` 轻微低估」口径随计数器一起废止。
 4. **到位纠正有 2s / 4 次上界**：窗口外或次数用尽后的迟到落版不再纠正；连续漂移在 4 次后停止追赶。
 5. **嵌套滚动边界是近似判定**：见 E7；部分「嵌套体越界后链式滚给父容器」的释放被牺牲。
@@ -173,7 +173,7 @@
 7. **依赖官方 DOM 语义**：官方行隐藏靠结构识别（`aria-haspopup` 按钮 + 档位文案），失效后果是官方行不再被隐藏（功能不丢）；折叠整体依赖官方语义属性，官方改属性会让折叠整体失效（不是降级）。
 8. **高 DPI 不可达目标**：历史上会永久卡住，现由看门狗在进入长顿后 ≤2×`NAV_STALL_MS`（2.4s）内终止（首拍由 `navBudget` 决定；实测 abort = 5900ms），折叠不再被永久压住。
 9. **「停下读正文」的触发锚点 = 本轮最后一个有正文的 assistant-step**：多段正文（正文→工具→正文）会在最后一段开头停下；若该行之后还有较多工具/尾部内容，短正文也可能被后续内容顶过一屏而提前松手。另外：首次松手之前用户手动回底不会触发（继续跟随，不抢）。
-10. **无行为门的开关（仅真机手测）**：Ctrl+F 搜索准备（分片挂载 / `hidden=until-found` 藏回 / `beforematch` 展开收回）、`foldHistory`、`keepInterleavedText`、`showJumpButton`、`animations=false` 目前只有源码顺序断言或零断言，未纳入 accept。
+10. **无独立行为门的开关（仅真机手测）**：`foldHistory`、`keepInterleavedText`、`showJumpButton` 目前没有独立行为门；Ctrl+F 搜索准备（分片挂载 / `hidden=until-found` 藏回 / `beforematch` 展开收回 / searchHold）与 `animations=false` 已由 `probe-p3search` / `probe-p3anim` 纳入 accept（各含负向对照）。
 11. **读者态位置基准依赖浏览器原生 scroll anchoring（E8）**：读正文松手后，收尾折叠造成的上方收缩由浏览器补偿（Chromium 实现；夹具无真实布局引擎，门禁只验证开关与零写，贴不贴得住需真机看）；交回写权即关，us 态仍是插件自己写。
 
 ## 5. 性能口径（确定性装置计数；2026-10 历史基线，不是当前构建的真机数据）
@@ -187,4 +187,4 @@
 | 帧路径回底按钮查询（60 帧窗口） | 查询次数 | 60 → 0（复用登记表） |
 | 2s 观察窗口 | rect 读 | 119 → 59（每 2 帧观察）；窗口 120 帧/2000ms，到期 rAF 与定时器均 0 |
 
-> 以上均为确定性装置内的**读次数/查询次数**，不是真实毫秒或 FPS；真实掉帧取决于 DOM 脏度与 React 提交节奏。
+> 以上均为确定性装置内的**读次数/查询次数**，是 2026-10 的历史基线，不是真实毫秒或 FPS，也不代表 0.7.17（sha `83f9b513…`）的实测性能；真实掉帧取决于 DOM 脏度与 React 提交节奏。

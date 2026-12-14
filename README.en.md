@@ -6,7 +6,7 @@
 
 > The newest thinking window stays open while the rest of the process folds into one summary; when a turn finishes, the view glides back to your prompt. Folding advances per frame, and folded content stays Ctrl+F searchable.
 
-![Demo (20 s): only the newest thinking window stays open while the rest folds into one summary, and a finished turn glides back to your prompt](https://github.com/rezon-aki/dsh-streamfold/blob/main/screenshots/03-demo.gif?raw=true)
+![Demo (20 s): only the newest thinking window stays open while the rest folds into one summary, and a finished turn glides back to your prompt](https://github.com/rezon-aki/dsh-streamfold/blob/main/screenshots/03-demo.webp?raw=true)
 
 > Recorded on 0.7.11; it does not show the setting added in 0.7.13, "When the answer fills the screen" (Stop and read / Settle on the prompt).
 
@@ -67,7 +67,7 @@ Compatibility (`engines.dsh` in `package.json` gates the DSH host; `dsh.compatib
 
 | Plugin version | Supported DSH |
 | --- | --- |
-| 0.7.9+ (this release) | `>=0.2.1-rc.1 <0.3.0`; contract-level verified on **0.2.2-rc.2** (local host load + 47/47 gate), 0.2.1-rc.2 / 0.2.1-rc.4 listed as compatible (0.2.0-rc.2 belongs to the 0.7.0–0.7.8 row; 0.7.9+ no longer lists it) |
+| 0.7.9+ (this release) | `>=0.2.1-rc.1 <0.3.0`; contract-level verified on **0.2.2-rc.2** (local host load + 50/50 gate), 0.2.1-rc.2 / 0.2.1-rc.4 listed as compatible (0.2.0-rc.2 belongs to the 0.7.0–0.7.8 row; 0.7.9+ no longer lists it) |
 | 0.7.0 – 0.7.8 | `>=0.2.0-rc.2` (no upper bound; 0.7.3 verified on 0.2.0-rc.2) |
 | 0.6.x | **never released**: no 0.6 tag on git and no 0.6.x on npm, so there is no compatibility data |
 | 0.5.0 | the 0.1.7 series |
@@ -154,7 +154,7 @@ When reporting an issue, attach your DSH version and the `__dshStreamfold.state(
 - The client module exports only `apply` / `inject` / `defaults` (`defaults` is a metadata copy of `DEFAULTS`, not a runtime entry; the runtime surface is `__dshStreamfold`).
 - After editing `lib/*.js`, reload the plugin and **refresh the page**.
 - Row anchors prefer official semantic attributes: `[data-chat-flow]`, `[data-chat-flow-kind]`, `[data-chat-turn]`, `[data-disclosure-row][aria-expanded]`, `[data-variant=think]`, `[data-tool]`, `[data-sample=bash]`, `[class*=_thinkBody]`, `[class*=_bodyWrap]`, `[data-context-injection-body]`; a few stable official class fragments (`_thinkBody` / `_bodyWrap` / `_bodyScroll`, without module hashes) serve as fallback.
-- Tests: `npm test` (`test/spark.mjs` 28 assertions + `test/contract.mjs` + `test/client-apply.mjs`), currently EXIT=0.
+- Tests: `npm test` (`test/spark.mjs` 27 assertions + `test/contract.mjs` + `test/client-apply.mjs`), currently EXIT=0.
 - Verification: `npm run verify` runs the in-repo accept gate (`test/gates/accept.mjs`, shipped with the repo but not in the npm package; exit 0 green / 1 red / 2 usage error; layout described in the accept.mjs header and the probe files). `test/` is not in the npm package, so `npm test` / `npm run verify` only run inside a checkout.
 
 ## Release

@@ -6,7 +6,7 @@
 
 > 运行中只保留最新那一个思考窗，其余过程行折成一条摘要；一轮跑完，滑回你的提问。折叠逐帧推进，折起的内容仍可 Ctrl+F 搜到。
 
-![演示（20 秒）：运行中只留最新思考窗，其余过程收成摘要，跑完滑回你的提问](https://github.com/rezon-aki/dsh-streamfold/blob/main/screenshots/03-demo.gif?raw=true)
+![演示（20 秒）：运行中只留最新思考窗，其余过程收成摘要，跑完滑回你的提问](https://github.com/rezon-aki/dsh-streamfold/blob/main/screenshots/03-demo.webp?raw=true)
 
 > 演示录制于 0.7.11，未覆盖 0.7.13 新增的「正文到顶时」设置（停下读正文 / 跑完回到提问处）。
 
@@ -67,7 +67,7 @@ dsh plugin --profile web add https://github.com/rezon-aki/dsh-streamfold
 
 | 插件版本 | 支持的 DSH |
 | --- | --- |
-| 0.7.9+（本版） | `>=0.2.1-rc.1 <0.3.0`；契约面实测到 **0.2.2-rc.2**（本机宿主加载 + 47/47 门禁），0.2.1-rc.2 / 0.2.1-rc.4 登记为兼容（0.2.0-rc.2 属于 0.7.0–0.7.8 行，0.7.9+ 不再登记） |
+| 0.7.9+（本版） | `>=0.2.1-rc.1 <0.3.0`；契约面实测到 **0.2.2-rc.2**（本机宿主加载 + 50/50 门禁），0.2.1-rc.2 / 0.2.1-rc.4 登记为兼容（0.2.0-rc.2 属于 0.7.0–0.7.8 行，0.7.9+ 不再登记） |
 | 0.7.0 – 0.7.8 | `>=0.2.0-rc.2`（无上界；0.7.3 实测 0.2.0-rc.2） |
 | 0.6.x | **无发布**：git tag 与 npm 上都没有 0.6 版本，无兼容数据 |
 | 0.5.0 | 0.1.7 系列 |
@@ -154,7 +154,7 @@ __dshStreamfold.dispose()        // 撤掉控制器与注入的样式/视觉/监
 - 客户端模块导出只有 `apply` / `inject` / `defaults`（`defaults` 是 `DEFAULTS` 的元数据副本，非运行期入口；运行时入口是 `__dshStreamfold`）。
 - 改完 `lib/*.js` 后重载插件，并**刷新浏览器页面**。
 - 行锚点优先用官方语义属性：`[data-chat-flow]`、`[data-chat-flow-kind]`、`[data-chat-turn]`、`[data-disclosure-row][aria-expanded]`、`[data-variant=think]`、`[data-tool]`、`[data-sample=bash]`、`[class*=_thinkBody]`、`[class*=_bodyWrap]`、`[data-context-injection-body]`；少数官方稳定的 class 片段（`_thinkBody` / `_bodyWrap` / `_bodyScroll`，不带 module 哈希）作为兜底。
-- 测试：`npm test`（`test/spark.mjs` 28 断言 + `test/contract.mjs` + `test/client-apply.mjs`），当前 EXIT=0。
+- 测试：`npm test`（`test/spark.mjs` 27 断言 + `test/contract.mjs` + `test/client-apply.mjs`），当前 EXIT=0。
 - 验收：`npm run verify` 跑仓库内的 accept 门禁（`test/gates/accept.mjs`，随仓库提供、不进 npm 包；退出码 0 全绿 / 1 有红 / 2 用法错误，布局见 accept.mjs 头部注释与各 probe 说明）。`test/` 不进 npm 包，`npm test` / `npm run verify` 只能在仓库内跑。
 
 ## 发版

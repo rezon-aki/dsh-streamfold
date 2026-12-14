@@ -105,6 +105,13 @@ const SUITES = [
   // 切档 anchorStop）；自有节点（spark/chip/jump/pin）增删不触发 FULL。各含「删门/删过滤」源码负向对照（45→47）。
   { name: "probe-native-hold", script: "probe-native-hold.mjs", mode: "argv", dir: HERE },
   { name: "probe-removal", script: "probe-removal.mjs", mode: "argv", dir: HERE },
+  // P3 剩余项（p3rest e1）：FULL 扫跳过已折叠/隐藏行的 THINK 查询（展开后摘要仍在）、三处高度动画统一 animateHeight
+  //（200/200/340ms + ANIM_MAX_PX）、运动态复位并入 resetRuntimeCaches（写权/目标/导航/闩/速度归零）；各含源码负向对照（47→48）。
+  { name: "probe-p3rest", script: "probe-p3rest.mjs", mode: "argv", dir: HERE },
+  // P3 剩余项（p3rest e3）：Ctrl+F 搜索准备（分片挂载折叠思考 / hidden 藏回 / beforematch 命中展开与收回 / searchHold 释放）
+  // 与 animations=false 瞬时折叠/展开（含开动效对照）；各含源码负向对照（48→50）。
+  { name: "probe-p3search", script: "probe-p3search.mjs", mode: "argv", dir: HERE },
+  { name: "probe-p3anim", script: "probe-p3anim.mjs", mode: "argv", dir: HERE },
   { name: "repro-session",  script: "repro-session.mjs",  mode: "argv" },
   { name: "repro-turnjump", script: "repro-turnjump.mjs", mode: "argv" },
 ];

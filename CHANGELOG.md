@@ -2,7 +2,7 @@
 
 本项目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的组织方式记录用户可感知的变化；版本号遵循语义化版本。
 
-## [Unreleased]
+## [0.7.17] — 2026-12-14
 
 - 修复：切到在跑的会话时，若切换前本在跟尾，reset 窗口内不再给新容器挂读者态原生锚定（`[data-dshsf-anchor]`）——避免新会话加载/折叠时的布局变化被浏览器锚定演成「先向上一点再回到底部」；官方把阅读位置恢复到中途（非底部）或原本就在读者态时照旧挂上，读者锚定补偿不丢（#7 后续）。
 - 治理：发布物清零探针——移除控制面上的火花 `fx` 出口与 `stats()`（含锤数计数器 `cost.strikes`），控制面只剩 state/set/scan/get/chooseDisplay/dispose；测试侧的火花读数改由门禁在源码副本里注入（`test/gates/harness/sparkprobe.mjs`），`static-check` 改为断言这些契约不得回到产品。探测与性能判读一律走浏览器性能工具或 `dsh-streamfold-dev`。
@@ -10,7 +10,12 @@
 - 测试 / CI：`static-check` 与 `motion-fixture` 缺参默认测 live（不再静默验证冻结夹具）；`real-anchor` 装置缺失改走 `finally` 收摊并退出 2（不再跳过收摊）；spark 的墙钟阈值默认只告警（`SF_STRICT_TIMING=1` 才判红）；workflow 固定 action commit SHA 与 npm 大版本、加 `concurrency`/`timeout-minutes`、校验 tag 与 `package.json` 版本一致、prerelease 发 `next` 频道。
 - 测试卫生：`npm run verify` 的临时产物不再无界增长——探针的负向变体改写进本次 `runDir`（`SF_TMP`）随跑随清；`accept` 开跑先清 `tmp/` 根级残留与 1 小时前的崩溃 `runDir`；`logs` 只留最近 5 次运行。实测本机 `.scratch/verify/tmp` **495 MB → 420 KB**、`logs` **42 MB → 2.1 MB**（清理 9,078 个旧日志）。
 - 文档：恢复 v0.7.3 的 CHANGELOG 原文（此前误抄 0.7.4）；README 双语修正 `dispose()`、DOM 契约与「`test/` 不进包」的表述，补 `get()` 与模块导出说明；FEATURES 修正残余 #1（第二兜底是 `[aria-expanded]` 而非裸 `button`）、补中键输入与「无行为门开关」条目、性能表标注为历史基线。
-- 未做（留待重构轮）：`animateHeight` 三处合并、运动态复位并入 `resetRuntimeCaches`、FULL 扫跳过已折行的 THINK 查询、测试装置瘦身与源码文本锚点收敛（审计 C1/C2）。
+- 治理（P3 剩余项）：FULL 扫描不再对已折叠/隐藏行的思考块重复查询（展开该行时再收思考摘要，行内摘要保持）；三处「量高→rAF→到时清」高度动画合并为唯一实现 `animateHeight`（关闭/收起 200ms、行展开 340ms，行展开 1200px 上限不变）；运动态复位并入 `resetRuntimeCaches`（卸载/新代/换容器后写权、目标、导航、闩、速度全部归零，会话边界仍只交权不跟尾）；新增 `probe-p3rest`（R1/R2/R3 各含源码负向对照），门禁 47 → 48。
+- 测试（P3 剩余项）：新增 `probe-p3search`（Ctrl+F 搜索准备：分片挂载 / `hidden=until-found` 藏回 / `beforematch` 命中展开与收回 / searchHold）与 `probe-p3anim`（`animations=false` 瞬时折叠/展开/收起，含开动效对照），各含源码负向对照；门禁 48 → 50（**50/50** 於 sha `83f9b513`，matrix-83f9b513.json）。
+- 测试装置瘦身：演示 GIF 7,037,609 B → WebP 1,818,768 B（640×564 / 100 帧 / 5fps / 20s / loop0，−74.2%）；README 双语与 `screenshots.json` 链到 `screenshots/03-demo.webp`；近重复的第二份自动扫描 harness 并入 `sfh-auto.mjs`（spark 统计由 `opts.sparkStats` 开启），旧探针行为不变。
+- 静态检查（P3 剩余项）：`static-check.mjs` 去注释/缩进/精确调用计数的文本锚点，改为运行期契约常量与行为断言（保留安全边界源码 pin，拦截未弱化）。
+- 文档：HANDOFF 记录 0.7.16 后工作树候选（`lib/client.js` 258,527 B / 3,822 行 / sha256 `83f9b513…`，余 3,617 B）的真实 Chrome 基本 smoke（滚动 / 折叠 / 中键 / 窗口高度）与未验证边界；FEATURES 性能表继续标注 2026-10 历史基线，残余清单同步（Ctrl+F 与 `animations=false` 已入 accept）。
+- 体积（上限 262144 B）：257909 → **258527 B（当前；余 3617）** / 3822 行；无新增依赖/设置项（仍 22 项）。
 
 ## [0.7.16] — 2026-12-13
 
@@ -59,7 +64,7 @@
 ## [0.7.11] — 2026-10-29
 
 - 调整：README 双语首屏重写——一句话卖点、与官方「工作步骤展示」/ Friendly Steps 的差别表、安装段的兼容性表（`engines.dsh` 为唯一真源）。
-- 调整：新增 20 秒演示 GIF（`screenshots/03-demo.gif`，640×564 / 8fps，右侧栏已裁掉），README 双语首屏展示折叠与「跑完回到提问」的完整过程。
+- 调整：新增 20 秒演示 GIF（`screenshots/03-demo.gif`，640×564 / 8fps，右侧栏已裁掉；该资产后转 WebP 为 `screenshots/03-demo.webp`，见 Unreleased），README 双语首屏展示折叠与「跑完回到提问」的完整过程。
 - 调整：仓库 About 与精选列表条目描述压成一句（差异点前置）；npm 检索词补 `fold-thinking`、`tool-calls`、`long-session`、`折叠`、`思考链`、`长会话`。
 - 修复：GitHub Release 补传 `dsh-streamfold.tgz` 发布资产——精选目录的 `releases/latest/download/` 之前因无资产而 404。
 - 调整：无客户端代码变更（`lib/client.js` 仍为 229390 B / sha256 `5e84ad5f…`）。

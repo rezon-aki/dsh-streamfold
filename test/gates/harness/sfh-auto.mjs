@@ -11,8 +11,11 @@
  *   其余计数器 C、迷你 DOM、pump/帧/定时器、MO 捕获、load/makeScene 与 sfh-perf2 一致。
  *
  * 只读：不改 lib/client.js，只在 vm 沙箱里给 DOM 桩加计数。
- * 双份快照：工作区 .scratch/perf-round3/bench/sfh-auto.mjs 与 repo .scratch/rebuild/sfh-auto.mjs 内容一致。
+ * 单一实现：原 sfh-auto-r5.mjs 的增补（document.hidden/visibilitychange、隐藏页 rAF 暂停、
+ * localStorage 计数、内部只读锚点）已并入本文件；spark 统计由 load 的 opts.sparkStats 开启，
+ * 其余探针保持原行为。
  */
+import { instrumentSparkSource } from "./sparkprobe.mjs";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
@@ -70,6 +73,7 @@ const NL = String.fromCharCode(10);
  */
 export const HOOK = [
   "window.__sf = {};",
+  "  window.__sf.sparks = typeof sparks !== 'undefined' ? sparks : null;",
   "(function () {",
   "  const P = __PF;",
   "  window.__sf.scans = 0;",
@@ -84,7 +88,7 @@ export const HOOK = [
   "    try { return __ss0.apply(this, a); }",
   "    finally {",
   "      window.__sf.scans += 1;",
-  "      window.__sf.scanLog.push({ n: window.__sf.scans, qsa: P.qsa - s0.qsa, descVisited: P.descVisited - s0.descVisited, descVisitedDoc: P.descVisitedDoc - s0.descVisitedDoc, matches: P.matches - s0.matches, getAttr: P.getAttr - s0.getAttr, timerSet: P.timerSet - s0.timerSet, phase: __phaseDelta(ph0, __phaseSnap()) });",
+  "      window.__sf.scanLog.push({ n: window.__sf.scans, scope: String(a[0] || 'full'), qsa: P.qsa - s0.qsa, descVisited: P.descVisited - s0.descVisited, descVisitedDoc: P.descVisitedDoc - s0.descVisitedDoc, matches: P.matches - s0.matches, getAttr: P.getAttr - s0.getAttr, timerSet: P.timerSet - s0.timerSet, phase: __phaseDelta(ph0, __phaseSnap()) });",
   "    }",
   "  };",
   "  window.__sf.scanStructure = scanStructure;",
@@ -111,6 +115,18 @@ export const HOOK = [
   "  window.__sf.tagThinkWindow = (el) => tagThinkWindow(el);",
   "  window.__sf.fallbackArmed = () => (typeof textFallbackArmed === 'undefined' ? null : textFallbackArmed);",
   "  window.__sf.fallbackTimer = () => (typeof textFallbackTimer === 'undefined' ? null : textFallbackTimer);",
+  "  window.__sf.pinTick = (sc) => pinTickInner(sc);",
+  "  window.__sf.readerState = () => ({ writer: String(writer), goalKind: String(goalKind), navActive: !!navActive, navRecheck: navRecheck !== null, ticking: !!ticking, tickCount: Number(tickCount), frameCh: Number(frameCh), frameTop: Number(frameTop), jumpgate: document.documentElement.hasAttribute('data-dshsf-jumpgate') });",
+  "  window.__sf.releaseInline = (r) => release(r);",
+  "  window.__sf.genState = () => ({ disposed: !!disposed, genCount: Number(genCount) });",
+  "  window.__sf.textStampState = () => ({ textStamp: typeof textStamp === 'undefined' ? null : Number(textStamp) });",
+  "  window.__sf.keepWire = (body) => releaseKeepWire(body);",
+  "  window.__sf.winState = (el) => { const s = winOf(el); return { writer: String(s.writer), nav: !!s.nav, snapped: !!s.snapped }; };",
+  "  window.__sf.hasJumpButton = (el) => el.querySelector(':scope > [data-dshsf-jump]') !== null;",
+  "  window.__sf.sparkAnchors = () => ({ focus: window.__sf._focusEl || null, forge: window.__sf._forgeEl || null });",
+  "  window.__sf.activeWindow = () => activeWindow;",
+  "  window.__sf.tailElsSize = () => tailEls.size;",
+  "  if (typeof sparks !== 'undefined' && sparks) { const f0 = sparks.focus, g0 = sparks.forge; sparks.focus = function (el) { window.__sf._focusEl = el || null; return f0(el); }; sparks.forge = function (el) { window.__sf._forgeEl = el || null; return g0(el); }; }",
   "})();",
 ].join(NL);
 
@@ -459,18 +475,22 @@ function buildSandbox(opts = {}) {
   const scrollQ = [];
   const timers = [];
   const rafQ = [];
-  let clock = 0, reduced = false, timerId = 1;
+  let clock = 0, reduced = false, timerId = 1, localSets = 0;
   const make = (tag) => { const el = new ElementStub(tag, ALL); el._q2 = scrollQ; return el; };
   const docWalk = () => descendantsDoc(documentStub.documentElement);
   const documentStub = {
     body: null, documentElement: null, head: null,
+    hidden: false, visibilityState: "visible", _lis: new Map(),
     createElement: (t) => { C.createEl += 1; return make(t); },
     createTextNode: (text) => ({ nodeType: 3, nodeValue: String(text), parentElement: null }),
     getElementById: (id) => docWalk().find((el) => el.getAttribute("id") === id) || null,
     querySelector: (sel) => { C.qsDoc += 1; const all = docWalk(); return all.find((e) => e.isConnected && matches(e, sel)) || null; },
     querySelectorAll: (sel) => { C.qsaDoc += 1; const all = docWalk(); return all.filter((e) => e.isConnected && matches(e, sel)); },
     getElementsByTagName: (name) => { C.getElemTag += 1; const t = String(name).toUpperCase(); return docWalk().filter((e) => name === "*" || e.tagName === t); },
-    addEventListener() {}, removeEventListener() {}, contains: () => true,
+    addEventListener(t, fn) { const l = documentStub._lis.get(t) || []; l.push(fn); documentStub._lis.set(t, l); },
+    removeEventListener(t, fn) { const l = documentStub._lis.get(t) || []; const i = l.indexOf(fn); if (i >= 0) l.splice(i, 1); },
+    dispatchEvent(ev) { const e = ev || {}; for (const fn of (documentStub._lis.get(e.type) || []).slice()) fn.call(documentStub, { ...e, target: e.target || documentStub, currentTarget: documentStub }); return true; },
+    contains: () => true,
     createRange: () => { const r = { _end: 0, setStart() {}, setEnd(node, i) { r._end = Number(i) || 0; }, getBoundingClientRect() { C.rangeRects += 1; const right = 20 + ((r._end || 0) % 400) * 0.5; return { top: 0, left: right - 10, right, bottom: 14, width: 10, height: 14 }; } }; return r; },
   };
   const body = make("body"); const html = make("html");
@@ -484,7 +504,7 @@ function buildSandbox(opts = {}) {
     getComputedStyle: (el) => { C.gcs += 1; return { overflowY: (el && el._overflowY) || "visible", overflowX: "visible", display: "block", visibility: "visible", opacity: "1", animationName: "none", animationDuration: "0s", animationFillMode: "none" }; },
     matchMedia: () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }),
     innerHeight: 800, innerWidth: 1200, devicePixelRatio: 1,
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    localStorage: { getItem: () => null, setItem() { localSets += 1; }, removeItem() {} },
     location: { href: "http://127.0.0.1:3080/" },
     performance: null,
   };
@@ -527,7 +547,7 @@ function buildSandbox(opts = {}) {
       flushScroll();
       clock += step;
       runTimers();
-      const q = rafQ.splice(0, rafQ.length);
+      const q = documentStub.hidden === true ? [] : rafQ.splice(0, rafQ.length);   // 隐藏页：浏览器暂停 rAF（队列留到恢复后继续）
       for (const fn of q) fn(clock);
       flushMicro();
     }
@@ -538,6 +558,10 @@ function buildSandbox(opts = {}) {
     protoSet: (el, v) => { Object.getOwnPropertyDescriptor(ElementStub.prototype, "scrollTop").set.call(el, v); flushScroll(); },
     flushMicro, flushScroll, runTimers,
     setReduced: (v) => { reduced = !!v; },
+    setHidden: (v) => { const h = !!v; if (documentStub.hidden === h) return; documentStub.hidden = h; documentStub.visibilityState = h ? "hidden" : "visible"; for (const fn of (documentStub._lis.get("visibilitychange") || []).slice()) fn.call(documentStub, { type: "visibilitychange", target: documentStub }); },
+    setVh: (v) => { win.innerHeight = Number(v) || 800; },
+    docListeners: (t) => (documentStub._lis.get(t) || []).length,
+    localSetCount: () => localSets,
     make, now: () => clock,
     rafPending: () => rafQ.length, timerCount: () => timers.length,
     ElementStub,
@@ -572,7 +596,7 @@ export function load(sourcePath, hook = "", opts = {}) {
   const hookText = typeof hook === "function" ? hook(source) : String(hook || "");
   const env = buildSandbox(opts);
   const hooked = source.replace(anchor, hookText + String.fromCharCode(10) + anchor);
-  vm.runInContext(hooked, env.sandbox, { filename: sourcePath });
+  vm.runInContext(opts.sparkStats ? instrumentSparkSource(hooked) : hooked, env.sandbox, { filename: sourcePath });
   if (!env.win.__captured) throw new Error("factory not registered");
   env.exports = env.win.__captured(REACT_REQUIRE);
   return env;

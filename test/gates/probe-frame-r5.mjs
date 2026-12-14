@@ -6,8 +6,8 @@
  *   缺 target ⇒ 退 2（不静默回退）；--case 缺省 all。accept.mjs 逐批登记（34→…→41）。
  *
  * 口径（DECIDE-FRAME §2/§3）：
- *   - 只读：不改 lib/client.js；假 DOM 计数由 ./sfh-auto-r5.mjs（从 .scratch/rebuild/sfh-auto.mjs 复制并增补
- *     document.hidden/visibilitychange/setHidden、隐藏页 rAF 暂停、localStorage setItem 计数、内部只读锚点）提供。
+ *   - 只读：不改 lib/client.js；假 DOM 计数由 ./harness/sfh-auto.mjs 提供（document.hidden/visibilitychange/setHidden、
+ *     隐藏页 rAF 暂停、localStorage setItem 计数、内部只读锚点；spark 统计由 opts.sparkStats 开启）。
  *   - 每 case 自含「正例（候选期望绿）+ 源码 patch 坏变体（必须红）」；负向 patch 目标源码副本，不改 live。
  *   - 计数不断言毫秒；隐藏/离屏/批帧都是确定性调用/访问计数。
  *   - 冻结基线 427a982c 上各 case 正例应红（证明能分辨改进；红证据进 .scratch/round5/logs/）。
@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { load, hookFor, C, makeScene } from "./harness/sfh-auto-r5.mjs";
+import { load, hookFor, C, makeScene } from "./harness/sfh-auto.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TMP = process.env.SF_TMP || resolve(HERE, "..", "..", ".scratch", "verify", "tmp");
@@ -55,7 +55,7 @@ function makeCtx() {
   return { ctx, handlers, scope };
 }
 function boot(srcPath, opts = {}) {
-  const env = load(srcPath, hookFor, opts);
+  const env = load(srcPath, hookFor, { sparkStats: true, ...opts });
   const c = makeCtx();
   env.exports.apply(c.ctx);
   return { env, T: env.win.__sf, handlers: c.handlers, scope: c.scope };

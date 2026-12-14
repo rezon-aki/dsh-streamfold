@@ -7,7 +7,7 @@
  * 缺 target ⇒ 退 2（不静默回退）；--case 缺省 all。accept.mjs 以 4 个套件登记（21→25）。
  *
  * 口径（GATE-AUDIT §5 最小形态 / DECIDE §3）：
- *   - 扫描计数由 ../rebuild/sfh-auto.mjs 的 HOOK 包裹 scanStructure（schedule() 直调它；只包公共 scan 会数漏）。
+ *   - 扫描计数由 ./harness/sfh-auto.mjs 的 HOOK 包裹 scanStructure（schedule() 直调它；只包公共 scan 会数漏）。
  *   - MO 用真记录投递：env.fireMutation 按 attributeFilter 白名单过滤 —— 负向「去 attributeFilter 三项」
  *     必须真的收不到事件，否则负向假绿（O3）。
  *   - 每个用例自含坏变体（patch 目标源码副本，不改 live）：
