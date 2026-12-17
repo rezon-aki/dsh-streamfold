@@ -18,9 +18,9 @@ In a long conversation, tool calls and reasoning drown out the prose. The offici
 - **What you want to watch stays visible**: while a turn runs, only the newest thinking window stays open — capped height, scrolling inside itself.
 - **No scrolling back after a turn**: when it finishes, the view glides back to the message that started it.
 
-**How it differs from the official "Work details" modes**
+**How folding with the switch on differs from the official "Work details" four modes**
 
-| | Official "Work details" | This plugin's Fold |
+| | Official "Work details" four modes | This plugin's streaming fold (switch on) |
 | --- | --- | --- |
 | When it folds | Only once history has loaded; folding stalls while history is still loading | Folds on its own terms, independent of history loading |
 | Thinking while running | Process rows fold too — you see the summary | Only the running turn's newest thinking window stays open (capped, self-scrolling) |
@@ -67,7 +67,7 @@ Compatibility (`engines.dsh` in `package.json` gates the DSH host; `dsh.compatib
 
 | Plugin version | Supported DSH |
 | --- | --- |
-| 0.7.9+ (this release) | `>=0.2.1-rc.1 <0.3.0`; contract-level verified on **0.2.2-rc.2** (local host load + 50/50 gate), 0.2.1-rc.2 / 0.2.1-rc.4 listed as compatible (0.2.0-rc.2 belongs to the 0.7.0–0.7.8 row; 0.7.9+ no longer lists it) |
+| 0.7.9+ (this release) | `>=0.2.1-rc.1 <0.4.0`; **0.3.0-rc.2**: local host version gate passes + loader active + 0.3.0-rc.2 source DOM contract markers present; **2026-12-17 adapt030 adapts the three structural drifts** (settings slot dual-slot coordinator, `inherited-history` stays unfolded, bash DisclosureRow verified by probes + real clicks) and was verified on this machine on 0.3.0-rc.2 with an isolated shadow profile and Chrome 159 (R1 settings page / R2 fork / R3 bash clicks; see HANDOFF round 30; 0.2.x full host not re-verified on a real machine); **adapt031** fixes the stylesheet not being re-injected after switching to an official mode and back to fold (no refresh needed; round 31); **2026-12-17 foldtoggle**: the settings page now uses a standalone "Streaming fold switch"; it no longer draws its own five-mode row and no longer hides/marks the official four-mode row or the "when to collapse" row (re-verified on 0.3.0-rc.2 with an isolated shadow profile + Chrome 159, HANDOFF round 32); **foldtoggle follow-up (persistent settings UI styles) / style alignment (public Switch / official metrics) not re-verified on a real device** (HANDOFF round 33); **0.2.2-rc.2** contract-level verified (local host load + 50/50 old release baseline); **0.7.18** release baseline accept **23/23** (`lib/client.js` 252,667 B / 3,762 lines / sha256 `a54ce1ed…`, after gateaudit); 0.2.1-rc.2 / 0.2.1-rc.4 / 0.2.2-rc.2 / 0.3.0-rc.2 listed as compatible (0.2.0-rc.2 belongs to the 0.7.0–0.7.8 row; 0.7.9+ no longer lists it); the `<0.4.0` upper bound also admits 0.3.0 final / 0.3.x / 0.4.0 prereleases under `includePrerelease` (untested); npm latest is already 0.3.0-rc.3, not listed (not tested on this machine) |
 | 0.7.0 – 0.7.8 | `>=0.2.0-rc.2` (no upper bound; 0.7.3 verified on 0.2.0-rc.2) |
 | 0.6.x | **never released**: no 0.6 tag on git and no 0.6.x on npm, so there is no compatibility data |
 | 0.5.0 | the 0.1.7 series |
@@ -85,14 +85,15 @@ Restart the profile and the official behaviour is back.
 
 ## Usage
 
-Settings → General (**通用设置**) → **工作步骤展示** (Work details): this row is provided by the plugin (the official row is hidden while ours is available; visibility only, reversible — on 0.2.1 the official "when to collapse work details" row is hidden too in Fold mode and restored in the official modes), with the official four modes plus **Fold**:
+Settings → General (**通用设置**): the official **工作步骤展示** (Work details) four-mode row (Compact / Standard / Detailed / Verbose) and the **工作步骤收起时机** (when to collapse) row stay exactly as they are — always visible and operable. The plugin adds one row in the same settings group, **流式折叠开关** (streaming fold switch; a toggle with `role=switch`, description verbatim “开启后工作步骤展示由流式折叠插件接管”):
 
-| Option | Behaviour |
+| Switch | Behaviour |
 | --- | --- |
-| Compact / Standard / Detailed / Verbose | The official modes, with the official labels and behaviour |
-| Fold | This plugin: one window for the running turn, everything else folds into one summary |
+| On (default) | This plugin takes over: one window for the running turn, everything else folds into one summary; the official mode parks on **Verbose** (the official side neither folds nor groups anything, avoiding double folding) |
+| Off | The official mode applies: the plugin lets go (no folding, injected styles removed) and the official mode stays at its current value (it does not write back the mode from before the switch) |
 
-Choosing **Fold** parks the official mode on **Verbose**, so the official side neither folds nor groups anything and folding is done by this plugin alone (no double folding). The labels come from the official dictionary, so they follow the official wording.
+- Choosing another official **工作步骤展示** mode (Compact / Standard / Detailed) while the switch is on **turns the switch off automatically** and the chosen official mode takes effect — no pull-back loop.
+- After switching off, the official mode stays at its current value (usually Verbose, the value it had while taken over); pick another mode in the official row if you want one. The same applies after uninstalling.
 
 Dedicated settings page: Settings → **流式折叠** (the settings UI is currently Chinese only; every switch below lives there and applies immediately).
 
@@ -102,7 +103,7 @@ While running, only the newest thinking window opens automatically; **windows yo
 
 - **Client-side presentation only**: it reads the conversation DOM, makes no network requests, touches no credentials and never modifies DSH source.
 - **The host half writes nothing**: no file I/O, no routes, no exported Config; settings live in browser localStorage only (key `dsh-streamfold`, scoped to the page origin).
-- **Official mode changes are reversible**: choosing Fold writes the official `ui-chat` `transcriptView` to Verbose (avoiding double folding) and hides the official settings rows (on 0.2.1 that includes the "when to collapse" row); switching back to an official mode writes the chosen mode back and restores that row, and uninstalling leaves the official value on Verbose until it is changed in the official settings.
+- **Official mode changes are reversible**: turning the streaming fold switch on writes the official `ui-chat` `transcriptView` to Verbose (avoiding double folding); turning it off or picking an official mode lets go without writing the official current value; **the plugin never hides, marks, or rewrites official options or labels**; uninstalling leaves the official mode at its current value (usually Verbose — change it in the official settings if needed).
 - **Clean uninstall**: the settings row, window markers, back-to-bottom button and injected styles are all removed, with no leftover inline `max-height` or hidden attributes.
 
 ## Settings (22 items)
@@ -110,7 +111,7 @@ While running, only the newest thinking window opens automatically; **windows yo
 | Setting | Key | Default | Range | Meaning |
 | --- | --- | --- | --- | --- |
 | When the answer fills the screen | `settleToPrompt` | Settle on the prompt | Settle on the prompt / Stop and read | **Settle on the prompt** — keep following to the bottom, then glide back to your prompt after the turn (skipped if you scrolled away yourself); **Stop and read** — while the answer streams, scrolling stops automatically once its top reaches the top of the page, leaving you at the answer's start to read it directly |
-| Work details | `mode` | Fold | Fold / official four modes | Choosing Fold parks the official mode on Verbose, avoiding double folding |
+| Streaming fold switch | `mode` | on | on (`fold`) / off (`native`, official mode applies) | On: this plugin takes over and the official mode parks on Verbose, avoiding double folding; off: the official mode applies and the plugin does not rewrite the current official mode |
 | Fold history turns | `foldHistory` | on | toggle | Off: do not fold past turns on page load (only while a turn runs) |
 | Keep interleaved prose | `keepInterleavedText` | on | toggle | Keep prose rows while folding and separate them from the final answer with a rule (no capped window) |
 | Keep LLM questions unfolded | `keepUserQuestions` | on | toggle | The `ask_user_question` card and its reply node never fold, and "Settle on the prompt" lands on the last question card instead; off folds them with everything else |
@@ -155,7 +156,7 @@ When reporting an issue, attach your DSH version and the `__dshStreamfold.state(
 - After editing `lib/*.js`, reload the plugin and **refresh the page**.
 - Row anchors prefer official semantic attributes: `[data-chat-flow]`, `[data-chat-flow-kind]`, `[data-chat-turn]`, `[data-disclosure-row][aria-expanded]`, `[data-variant=think]`, `[data-tool]`, `[data-sample=bash]`, `[class*=_thinkBody]`, `[class*=_bodyWrap]`, `[data-context-injection-body]`; a few stable official class fragments (`_thinkBody` / `_bodyWrap` / `_bodyScroll`, without module hashes) serve as fallback.
 - Tests: `npm test` (`test/spark.mjs` 27 assertions + `test/contract.mjs` + `test/client-apply.mjs`), currently EXIT=0.
-- Verification: `npm run verify` runs the in-repo accept gate (`test/gates/accept.mjs`, shipped with the repo but not in the npm package; exit 0 green / 1 red / 2 usage error; layout described in the accept.mjs header and the probe files). `test/` is not in the npm package, so `npm test` / `npm run verify` only run inside a checkout.
+- Verification: `npm run verify` runs the in-repo accept gate (`test/gates/accept.mjs`, currently 23 suites, shipped with the repo but not in the npm package; exit 0 green / 1 red / 2 usage error; layout described in the accept.mjs header and the probe files). Performance/count probes and frozen baseline fixtures are archived locally under `.scratch/verify/{removed-probes,fixtures-archive}/` (not in verify). `test/` is not in the npm package, so `npm test` / `npm run verify` only run inside a checkout.
 
 ## Release
 

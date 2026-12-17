@@ -72,6 +72,8 @@ function settleAfterHandled() {
   const env = load(SRC, HOOK2);
   const T = env.win.__sf;
   const S = buildScene(env, { question: true });
+  env.protoSet(S.scroller, Math.max(0, S.scroller.scrollHeight - S.scroller.clientHeight));
+  T.ensureTickLoop(); env.pump(2);                              // 新门要求：自动展开仅在容器绑定（tick 绑定 + 贴底 rearm）后排队
   let clicks = 0; S.btn.addEventListener("click", () => { clicks += 1; });
   T.syncWindows(S.flow, false, null, null, null); env.pump(1);   // 首次自动展开（登记→rAF）
   const firstOpen = clicks;

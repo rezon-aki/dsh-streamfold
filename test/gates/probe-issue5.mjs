@@ -145,6 +145,48 @@ check("R3 普通轮次行：默认折叠、折叠条可展开（行为不变）"
   eq(tool.hasAttribute("data-dshsf-folded"), false, "点击折叠条应展开普通过程行");
 });
 
+/* ---------- adapt030 R2：0.3.0 flow kind inherited-history（继承历史分隔行）不折叠 ---------- */
+/** 一轮：user + inherited-history（首行）+ 普通过程行 + 回答行 ⇒ 只有普通行可折。 */
+function inheritedScene(env) {
+  const scroller = raw(env, "div"); scroller._overflowY = "auto"; scroller.scrollHeight = 4000; scroller.clientHeight = 600;
+  scroller._rect = { top: 0, bottom: 600, left: 0, right: 800, width: 800, height: 600, x: 0, y: 0 };
+  const flow = raw(env, "div"); flow.setAttribute("data-chat-flow", ""); scroller.appendChild(flow); env.body.appendChild(scroller);
+  const u = row(env, flow, "user", 1, 40); pnode(env, u, "继续上次的话题");
+  const inh = row(env, flow, "inherited-history", 1, 24); pnode(env, inh, "以下为继承的历史");
+  const draft = row(env, flow, "step-draft", 1, 40); pnode(env, draft, "过程行正文");
+  const ans = row(env, flow, "assistant-step", 1, 40); pnode(env, ans, "正式回答");
+  const tail = raw(env, "div"); tail.setAttribute("data-turn-tail", "1"); tail.setAttribute("data-actions-reveal", ""); flow.appendChild(tail);
+  return { scroller, flow, inh, draft, ans };
+}
+check("R2 inherited-history 行不折、不计入折叠摘要、不作 chip 锚点", () => {
+  const env = load(SRC, HOOK2); const T = env.win.__sf; const S = inheritedScene(env);
+  scan(env, T);
+  const chip = chipOf(env);
+  const idx = (el) => Array.prototype.indexOf.call(S.flow.children, el);
+  const anchorIsInh = chip !== null && idx(chip) + 1 === idx(S.inh);
+  console.log("    R2 inh=" + JSON.stringify({ folded: S.inh.hasAttribute("data-dshsf-folded"), draftFolded: S.draft.hasAttribute("data-dshsf-folded"), chip: chip === null ? null : chip.textContent, anchorIsInh, chipBeforeDraft: chip !== null && idx(chip) + 1 === idx(S.draft) }));
+  eq(S.inh.hasAttribute("data-dshsf-folded"), false, "inherited-history 行不得被折叠");
+  eq(S.draft.hasAttribute("data-dshsf-folded"), true, "普通过程行仍应默认折叠");
+  ok(chip !== null, "应生成折叠条");
+  ok(chip.textContent.indexOf("已折叠 1 行") >= 0, "折叠摘要不应把 inherited-history 计入折叠行数：" + chip.textContent);
+  ok(idx(chip) + 1 === idx(S.draft), "折叠条锚点应落在普通过程行，不是 inherited-history");
+});
+check("R2 负向对照：从 INDEPENDENT 删掉 inherited-history ⇒ 该行被折/被计数/占锚点（红）", () => {
+  ok(SRC_TEXT.includes('"inherited-history"'), "找不到 INDEPENDENT 里的 inherited-history");
+  const bad = SRC_TEXT.replace('"inherited-history"', "");
+  ok(bad !== SRC_TEXT, "负向 patch 未生效");
+  const p = TMP + "/neg-issue5-inherited-" + sha8 + ".js";
+  writeFileSync(p, bad);
+  const env = load(p, HOOK2); const T = env.win.__sf; const S = inheritedScene(env);
+  scan(env, T);
+  const chip = chipOf(env);
+  const idx = (el) => Array.prototype.indexOf.call(S.flow.children, el);
+  const folded = S.inh.hasAttribute("data-dshsf-folded");
+  console.log("    NEG-inherited folded=" + folded + " chip=" + (chip === null ? null : chip.textContent));
+  ok(folded, "负向对照应把 inherited-history 行折掉");
+  ok(chip !== null && idx(chip) + 1 === idx(S.inh), "负向对照应让 inherited-history 占到 chip 锚点");
+});
+
 /* 负向对照 1：删 B ⇒ 无轮次行被折并生成 chip */
 check("负向对照：删 B（hasAttribute 守卫）⇒ 无轮次行被折 + 生成折叠条（红）", () => {
   const lines = SRC_TEXT.split("\n");

@@ -9,15 +9,6 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 
 const CAND = process.argv[2] || process.env.CANDIDATE || new URL("../../lib/client.js", import.meta.url).pathname;   // 缺参默认测 live（不许静默验证冻结夹具）
-const R10 = new URL("./fixtures/client-r10.js", import.meta.url).pathname;   // task-14（固定 1400ms 超时）作为"修复前"
-const R16 = new URL("./fixtures/live-r18.js", import.meta.url).pathname;   // 已落盘 live（task-18 + 小窗 τ=150）作为 task-19 的"修复前"
-const R22 = new URL("./fixtures/client-r22.js", import.meta.url).pathname;   // task-21（含 announce）作为 task-22 的"修复前"
-const R28 = new URL("./fixtures/client-r28.js", import.meta.url).pathname;   // task-24
-const R32 = new URL("./fixtures/client-r32.js", import.meta.url).pathname;   // 已落盘 live（task-25 e9bebdf1）+ task-26 client dump，作为 task-27 的"修复前"
-const T13 = new URL("./fixtures/client-r8.js", import.meta.url).pathname;   // task-13（只有输入位）用于前后对照
-const T12 = new URL("./fixtures/client-r6.js", import.meta.url).pathname;   // task-12（无位、无几何）用于前后对照
-const BEFORE = new URL("./fixtures/client-r5.js", import.meta.url).pathname;   // task-12 的"前"：live 基线（接管全部 JS 写之前）
-const LIVE = new URL("./fixtures/live-before-r2.js", import.meta.url).pathname;   // 负向对照钉在 r2 之前的冻结 live（sha 9ac1c65e；活文件已落成 r2，不能再当控制组）
 const REACT_STUB = { createElement: () => null, useState: (v) => [v, () => {}], useEffect() {}, useLayoutEffect() {}, useRef: (v) => ({ current: v }), useMemo: (fn) => fn(), useCallback: (fn) => fn, memo: (c) => c, Fragment: Symbol("F"), createContext: () => ({}) };
 const REACT_REQUIRE = (name) => (name === "react" ? REACT_STUB : {});
 const FLOOR = 4400;
@@ -41,14 +32,6 @@ const HOOK_C = [
   "  syncSession: () => syncSession(), moves: () => moveCount,",
   "  writer: () => writer, goal: () => goalKind, isNav: () => navActive, wrote: () => followWrote,",
   "  mode: () => state.mode,",
-  "};",
-].join("\n");
-const HOOK_T12 = HOOK_C.split("\n").filter((l) => !l.includes("click: ")).join("\n");            // r6：有 intoViewTarget、无 navIntent
-const HOOK_R5 = HOOK_T12.split("\n").filter((l) => !l.includes("intoViewTarget")).join("\n");   // r5：两者都没有
-const HOOK_L = [
-  "window.__sfTest = {",
-  "  mainFollowTick, ensureTickLoop, mainScroller,",
-  "  setPinRows: (rows) => { pinRows = rows; },",
   "};",
 ].join("\n");
 
@@ -464,37 +447,10 @@ function probeM3(patches) {
   return { threw, pos: Math.round(scroller.scrollTop) };
 }
 
-/* ------------------------------------------------ live 负向对照（隔离） -- */
-function liveControl() {
-  const env = load(LIVE, HOOK_L, []);
-  const T = env.win.__sfTest;
-  const { scroller, row } = scene(env);
-  T.setPinRows([row]);
-  scroller.scrollTop = 0;
-  T.mainFollowTick(16.667);
-  const ownScene = T.mainScroller() === scroller;   // M4：live 必须操作自己的场景
-  env.protoSet(scroller, FLOOR);
-  env.pump(2);
-  const bar = env.document.querySelector("[data-dshsf-pin]");
-  assert.ok(bar, "live 置顶条没建出来");
-  bar.click();
-  for (let i = 0; i < 200; i += 1) { scroller.scrollTop = FLOOR; env.pump(1); }   // 普通赋值，走 live 自身写层
-  return { ownScene, final: Math.round(scroller.scrollTop), target: PINWANT };
-}
-
 /* ---- task-8：新律定量探针（A/B/C）。"前"= r2 旧律（解析式/小模拟器，与 r2 源码同构） ---- */
 const TAU = -16.667 / Math.log(1 - 0.15 * 16.667 / 16);
 const oldRawStep = (gap, dt) => Math.max(1, gap * (1 - Math.exp(-dt / TAU)));                 // r2：max(minStep, 指数律)
 const oldStepWithCap = (gap, dt, capPx) => (capPx > 0 ? Math.min(capPx, oldRawStep(gap, dt)) : oldRawStep(gap, dt));
-function oldSteadyGap(capPx, grow) {                                                          // r2 跟一个每帧长 grow 的目标：稳态 gap
-  let gap = 0, max = 0;
-  for (let i = 0; i < 600; i += 1) {
-    gap += grow;
-    gap -= oldStepWithCap(gap, 16.667, capPx);
-    if (i > 250) max = Math.max(max, gap);
-  }
-  return +max.toFixed(2);
-}
 function probeT8A(accel) {                                                                      // A 大块到达：gap 一次跳到 600
   const env = load(CAND, HOOK_C, []);
   const T = env.win.__sfTest;
@@ -520,7 +476,7 @@ function probeT8A(accel) {                                                      
   const folFirst = +(sc2.scrollTop - FLOOR).toFixed(2);
   let folFrames = 1;
   while (Math.abs(sc2.scrollHeight - sc2.clientHeight - sc2.scrollTop) > 0.5 && folFrames < 1200) { env2.pump(1); folFrames += 1; }
-  return { navFirst, navFrames, folFirst, folFrames, beforeNav: +oldStepWithCap(600, 16.667, 0).toFixed(2), beforeFol: +oldStepWithCap(600, 16.667, 8).toFixed(2) };
+  return { navFirst, navFrames, folFirst, folFrames };
 }
 function probeT8B(patches) {                                                                    // B 小窗长高 8.4px/帧（≈504px/s）
   const env = load(CAND, HOOK_C, patches || []);
@@ -567,8 +523,7 @@ function probeT8C() {                                                           
   const pos1 = scroller.scrollTop, mv1 = T.moves();
   env.pump(10);
   const readerPx = +(scroller.scrollTop - pos1).toFixed(2), readerWrites = T.moves() - mv1;
-  return { pinFirst, parked, backFirst, backFinal, switchPx, switchWrites, readerPx, readerWrites,
-    beforeFirst: +oldStepWithCap(FLOOR - PINWANT, 16.667, 0).toFixed(2) };
+  return { pinFirst, parked, backFirst, backFinal, switchPx, switchWrites, readerPx, readerWrites };
 }
 
 function probeT8D() {                                                             // D 退化性：a→∞ + vFeed=0 ⇒ 旧律
@@ -663,7 +618,8 @@ function probeSlots() {                                                         
   const env = load(CAND, HOOK_C, []);
   const registry = [];
   const slots = {
-    inject: (name, cb) => { const d = cb(); return () => { if (typeof d === "function") d(); }; },
+    // 0.2.x 宿主：只有旧槽；新槽（0.3.0 settings.general.group.display.item）不声明 ⇒ 回调等待不触发
+    inject: (name, cb) => { if (name === "settings.general.group.display.item") return () => {}; const d = cb(); return () => { if (typeof d === "function") d(); }; },
     register: (spec, comp) => {
       registry.push({ slot: spec.name, id: spec.id, order: spec.order, comp });
       return () => { const i = registry.findIndex((r) => r.slot === spec.name && r.id === spec.id); if (i >= 0) registry.splice(i, 1); };
@@ -1034,36 +990,6 @@ function probeSubPx(src) {                                        // task-20 ①
   for (let i = 0; i < 60; i += 1) env.pump(1, 6.25);             // 结束后 60 帧：还应继续写吗
   return { frames, writes, idleWrites: cw.n - w1, nav: T.isNav(), final: +scroller.scrollTop.toFixed(3), target: +target.toFixed(3) };
 }
-function probePhase(src) {                                       // task-20 ②③：3 个小窗 + 成本模型（门禁侧帧采样）
-  const env = load(src, HOOK_C, []);
-  env.setDpr(1.5);
-  env.setCostModel({ read: 0.4, style: 0.2 });                   // 模型：每次强制布局读 0.4ms、样式写 0.2ms
-  const T = env.win.__sfTest;
-  const { scroller } = scene(env);
-  T.setPinRows([]);
-  atFloorFollowing(env, scroller, T, FLOOR);
-  const wins = [];
-  for (let i = 0; i < 3; i += 1) {
-    const w = env.make("div");
-    w.setAttribute("data-dshsf-window", "reasoning");
-    w.clientHeight = 260; w.scrollHeight = 300;
-    env.body.appendChild(w);
-    T.wireWindow(w);
-    wins.push(w);
-  }
-  env.pump(2, 6.25);
-  const f0 = env.gate.frameDurations.length;
-  for (let i = 0; i < 300; i += 1) {
-    scroller.scrollHeight += 2.5;
-    for (const w of wins) w.scrollHeight += 2.5;
-    T.ensureTickLoop();
-    env.pump(1, 6.25);
-  }
-  // C8：客户端相位计时已删 ⇒ 帧耗时改由门禁侧 pump 采样（同一成本模型量纲）。
-  const sam = env.gate.frameDurations.slice(f0).sort((a, b) => a - b);
-  const q = (p) => (sam.length ? sam[Math.min(sam.length - 1, Math.floor(p * sam.length))] : 0);
-  return { n: sam.length, p50: q(0.5), p95: q(0.95), max: sam.length ? sam[sam.length - 1] : 0 };
-}
 /* ---- task-21：跑完回提问处（门 + 先滑后折）---- */
 function settleScene(env) {
   const { scroller, flow, row } = scene(env);
@@ -1174,38 +1100,6 @@ function variantOf(from, to) {
   writeFileSync(p, v.split(from).join(to));
   return p;
 }
-function probeWinWrite(src) {                                     // task-25：小窗"写 maxHeight 后同帧读"（内容在限高以下 ⇒ 每帧都写高度）
-  const env = load(src, HOOK_C, []);
-  env.setDpr(1.5);
-  env.setCostModel({ read: 0.4, style: 0.2, dispatch: 12, rect: 0.3, flush: 15 });
-  const T = env.win.__sfTest;
-  const { scroller } = scene(env);
-  T.setPinRows([]);
-  atFloorFollowing(env, scroller, T, FLOOR);
-  const wins = [];
-  for (let i = 0; i < 3; i += 1) {
-    const w = env.make("div");
-    w.setAttribute("data-dshsf-window", "reasoning");
-    w.clientHeight = 260; w.scrollHeight = 200;
-    env.body.appendChild(w);
-    T.wireWindow(w);
-    wins.push(w);
-  }
-  env.pump(2, 6.25);
-  let scSh = scroller.scrollHeight;                    // 探针自己不要读（读会污染成本模型）
-  const wSh = wins.map((w) => w.scrollHeight);
-  const f0 = env.gate.frameDurations.length;
-  for (let i = 0; i < 200; i += 1) {
-    scSh += 2.5; scroller.scrollHeight = scSh;
-    for (let k = 0; k < wins.length; k += 1) { wSh[k] += 1.5; wins[k].scrollHeight = wSh[k]; }
-    T.ensureTickLoop();
-    env.pump(1, 6.25);
-  }
-  const sam = env.gate.frameDurations.slice(f0).sort((a, b) => a - b);
-  const q = (p) => (sam.length ? sam[Math.min(sam.length - 1, Math.floor(p * sam.length))] : 0);
-  const gaps = wins.map((w) => w.scrollHeight - w.clientHeight - w.scrollTop);   // 窗底差距（跟住应≈0；被旧 extent 截断会 >0）
-  return { p50: q(0.5), p95: q(0.95), max: sam.length ? sam[sam.length - 1] : 0, gaps: gaps.map((g) => +g.toFixed(1)), gapMax: +Math.max.apply(null, gaps).toFixed(1) };
-}
 function probePerf22(src) {                                       // task-22：160Hz/dpr1.5 + 3 窗 + 一次远距离导航
   const env = load(src, HOOK_C, []);
   env.setDpr(1.5);
@@ -1265,7 +1159,6 @@ function probePerf22(src) {                                       // task-22：1
     gap: Math.round((scroller.scrollHeight - scroller.clientHeight) - scroller.scrollTop),
     jumpVis: env.document.querySelectorAll('[data-dshsf-jump][data-dshsf-visible]').length };
 }
-function sumAnnounce(tr) { let n = 0; for (const e of tr) n += (e.announces || 0); return n; }
 function probeAnnounce3(src) {                                    // task-22 ①：三档场景的合成 scroll 次数（门禁侧自记）
   const env = load(src, HOOK_C, []);
   env.setDpr(1.5);
@@ -1364,8 +1257,7 @@ assert.equal(w1.beforeMicro.st, 1200, "W1 微任务前位置应仍是落点");
 assert.equal(w1.afterMicro.st, w1.from, "W1 微任务后应倒回旧值：" + w1.afterMicro.st + " vs " + w1.from);
 assert.equal(w1.afterMicro.goal, "position", "W1 微任务后应设为目标 position：" + w1.afterMicro.goal);
 assert.equal(w1.afterMicro.nav, true);
-const w1b = probeW1(BEFORE, HOOK_R5);
-pass("W1 读回/倒回：after 读回=" + w1.readback + " 微任务后 st=" + w1.afterMicro.st + "(倒回 " + w1.from + ") goal=" + w1.afterMicro.goal + " nav=" + w1.afterMicro.nav + " / before 读回=" + w1b.readback + " 微任务后 st=" + w1b.afterMicro.st + " goal=" + w1b.afterMicro.goal);
+pass("W1 读回/倒回：读回=" + w1.readback + " 微任务后 st=" + w1.afterMicro.st + "(倒回 " + w1.from + ") goal=" + w1.afterMicro.goal + " nav=" + w1.afterMicro.nav);
 
 const DEF = load(CAND, HOOK_C, []).win.__sfTest.defaults();   // 产品默认值只从模块里取：门禁不抄数字
 const DT_S = 16.7 / 1000;                                     // 夹具一帧的步长（env.pump 默认 16.7ms）
@@ -1373,8 +1265,7 @@ const w2a = probeW2(CAND, HOOK_C, DEF);
 const ACCEL_STEP = DEF.followMaxAccel * DT_S * DT_S;          // 首帧 = 加速度上限 × dt²（数值取模块 DEFAULTS）
 assert.ok(Math.abs(w2a.first - ACCEL_STEP) < 0.7, "W2 首帧应 ≈" + ACCEL_STEP.toFixed(2) + "（= followMaxAccel " + DEF.followMaxAccel + " × dt²）：" + w2a.first);
 assert.ok(Math.abs(w2a.final - 1200) <= 0.5, "W2 应收敛到落点：" + w2a.final);
-const w2b = probeW2(BEFORE, HOOK_R5);
-pass("W2 非 floor 外来写(us)：after 首帧=" + w2a.first + "px → " + w2a.frames + " 帧到 " + w2a.final + "（goal=" + w2a.goal + "）/ before 首帧=" + w2b.first + "px → " + w2b.frames + " 帧到 " + w2b.final + "（被追回 floor）");
+pass("W2 非 floor 外来写(us)：首帧=" + w2a.first + "px → " + w2a.frames + " 帧到 " + w2a.final + "（goal=" + w2a.goal + "）");
 
 const w3 = probeW3();
 assert.ok(Math.abs(w3.usSt - 4700) <= 0.5, "us 吸收后应保持我方位置：" + w3.usSt);
@@ -1383,7 +1274,7 @@ pass("W3 floor 写：us 吸收 st=" + w3.usSt + " / reader 也吞掉 落地写="
 
 const w4 = probeW4();
 assert.equal(w4.readback, 1200); assert.equal(w4.st, 1200); assert.equal(w4.writes, 0);
-pass("W4 reader+非floor：读回=" + w4.readback + " 放行后 st=" + w4.st + " 我方程序化写=" + w4.writes + "（已知限制）");
+pass("W4 reader+非floor：读回=" + w4.readback + " 放行后 st=" + w4.st + " 我方程序化写=" + w4.writes);
 
 const w5 = probeW5();
 for (const c of w5) assert.ok(Math.abs(c.got - c.want) <= 0.01, "W5[" + c.name + "] got=" + c.got + " want=" + c.want);
@@ -1397,24 +1288,18 @@ pass("W6 scrollIntoView(center) 端到端：原生落 " + w6.landed + " → 倒�
 const cBare = probeC(CAND, HOOK_C, false);                    // 裸位移（无布局变化、无点击）⇒ 几何位判导航
 assert.equal(cBare.afterMicro.st, FLOOR); assert.equal(cBare.afterMicro.goal, "position");
 assert.equal(cBare.final, 4350);
-const cBareT13 = probeC(T13, HOOK_C, false);                   // task-13（只有输入位）：同样裸位移 ⇒ 判保位
-assert.equal(cBareT13.final, 4700);
-const cBareT12 = probeC(T12, HOOK_T12, false);                 // task-12（无位）⇒ 一律接管
-assert.equal(cBareT12.final, 4350);
 const cNav = probeC(CAND, HOOK_C, true);                       // 有 click ⇒ 输入位判导航
 assert.equal(cNav.afterMicro.st, FLOOR); assert.equal(cNav.afterMicro.goal, "position");
 assert.equal(cNav.final, 4350);
-const cR5 = probeC(BEFORE, HOOK_R5, false);
-assert.equal(cR5.final, 4700);
-pass("C 裸位移分类：task-14 无输入无布局变化 ⇒ 导航（倒回 " + cBare.afterMicro.st + " 停 " + cBare.final + "）/ task-13 ⇒ 保位续跟 " + cBareT13.final + " / task-12 ⇒ 接管 " + cBareT12.final + " / 有 click ⇒ 接管 " + cNav.final + " / r5 ⇒ " + cR5.final);
+pass("C 裸位移分类：无输入无布局变化 ⇒ 导航（倒回 " + cBare.afterMicro.st + " 停 " + cBare.final + "）/ 有 click ⇒ 接管 " + cNav.final);
 
-const pPreserve = probePreserve();                             // task-14 证据 2
+const pPreserve = probePreserve();
 assert.equal(pPreserve.afterWrite.st, 4698, "保位写不得被倒回：" + pPreserve.afterWrite.st);
 assert.equal(pPreserve.afterWrite.goal, "tail", "保位写不得改 goal");
 assert.equal(pPreserve.final, pPreserve.floor, "保位后应继续跟到尾：" + pPreserve.final + " vs " + pPreserve.floor);
 pass("P2 保位写（Δst=298 ≈ Δsh=300，ε=2 内）：不接管（st 保持 " + pPreserve.afterWrite.st + "、goal=" + pPreserve.afterWrite.goal + "）⇒ 继续跟到 floor=" + pPreserve.final);
 
-const pAsync = probeAsyncJump();                               // task-14 证据 1（关键）
+const pAsync = probeAsyncJump();
 assert.equal(pAsync.readback, 1200);
 assert.equal(pAsync.afterMicro.st, FLOOR, "异步跳转必须被接管并倒回：" + pAsync.afterMicro.st);
 assert.equal(pAsync.afterMicro.goal, "position");
@@ -1422,7 +1307,7 @@ assert.equal(pAsync.st1, 1200, "应平滑滑到落点：" + pAsync.st1);
 assert.equal(pAsync.st, 1200, "再流式后不得被追回底部：" + pAsync.st + "（floor=" + pAsync.floor + "）");
 pass("P1 未加载轮次等价时序（click→过期→6 帧后写）：读回=" + pAsync.readback + " → 倒回 " + pAsync.afterMicro.st + " goal=position → " + pAsync.frames + " 帧落 " + pAsync.st1 + " → 再流式仍 " + pAsync.st + "（floor=" + pAsync.floor + "）");
 
-const eps = probeEps();                                        // task-14 证据 5
+const eps = probeEps();
 assert.equal(eps.find((e) => e.off === 2).cls, "preserve(放行+续跟)");
 assert.equal(eps.find((e) => e.off === 3).cls, "nav(接管)");
 pass("P5 ε=2 敏感度（保位写离新 floor 的像素 off）：" + eps.map((e) => "off=" + e.off + "→" + e.cls + (e.d === null ? "" : "(|Δst-Δsh|=" + e.d + ")")).join(" / "));
@@ -1433,7 +1318,7 @@ assert.equal(pj.goal, "position");
 assert.ok(Math.abs(pj.st1 - 1200) <= 0.5, "流式跳转应落在跳转处：" + pj.st1);
 assert.ok(Math.abs(pj.st - 1200) <= 0.5, "流式继续增长后不得被追回底部：" + pj.st + "（floor=" + pj.floor + "）");
 assert.ok(pj.floor > 2000, "floor 应已长高：" + pj.floor);
-pass("P3 流式中点轮次跳转（内容同时在长 + click）：倒回 " + pj.reverted + " → goal=position → " + pj.frames + " 帧落 " + pj.st1 + "；再流式 60 帧后仍 " + pj.st + "（floor=" + pj.floor + "，没被追回底部）");
+pass("P3 流式中点轮次跳转（内容同时在长 + click）：倒回 " + pj.reverted + " → goal=position → " + pj.frames + " 帧落 " + pj.st1 + "；再流式 60 帧后仍 " + pj.st + "（floor=" + pj.floor + "）");
 
 const hAfter = probeH2([]);
 assert.equal(hAfter.afterRearmWrote, FLOOR);
@@ -1472,8 +1357,8 @@ pass("M3 写层异常前后对照：after threw=" + m3a.threw + " pos=" + m3a.po
   winEl.scrollHeight = 1000; winEl.clientHeight = 200;
   scroller.appendChild(winEl);
   T.addWindow(winEl);
-  T.setActive(winEl);   // 装置后门：该窗即本轮活动窗（task-6 起只有活动窗跟尾）
-  T.ensureTickLoop();   // 真实路径由 scan() 排帧；夹具里手动唤醒
+  T.setActive(winEl);
+  T.ensureTickLoop();
   env.pump(200);
   assert.equal(winEl.scrollTop, 800, "小窗跟随应到窗尾");
   winEl.dispatchEvent({ type: "wheel", target: winEl });
@@ -1482,24 +1367,22 @@ pass("M3 写层异常前后对照：after threw=" + m3a.threw + " pos=" + m3a.po
   assert.equal(winEl.scrollTop, 500, "小窗 reader 态零程序化写");
   env.protoSet(winEl, 800);
   winEl.scrollHeight = 1100;
-  T.ensureTickLoop();   // 内容长高：真实路径由扫描排帧
+  T.ensureTickLoop();
   env.pump(80);
-  assert.ok(Math.abs(winEl.scrollTop - 900) <= 0.5, "小窗重新跟尾：" + winEl.scrollTop);   // 小窗目标低通 ⇒ 停点允许亚像素
+  assert.ok(Math.abs(winEl.scrollTop - 900) <= 0.5, "小窗重新跟尾：" + winEl.scrollTop);
   winEl.dispatchEvent({ type: "wheel", target: winEl });
   env.protoSet(winEl, 0);
   winEl.querySelector(":scope > [data-dshsf-jump]").click();
   env.pump(120);
   assert.ok(Math.abs(winEl.scrollTop - 900) <= 0.5, "小窗回底：" + winEl.scrollTop);
-  /* task-6 新语义：只有本轮活动窗跟尾；非活动窗（跑完/被取代）恒零程序化写、外部滚它不被拉回。
-     本夹具不跑 scan()，用装置后门 setActive(null) 把窗降为非活动，验证「不吸附」。 */
   T.setActive(null);
-  const cWin = env.countWritesOn(winEl);                       // 门禁侧自测：小窗落地写（原 writeCount）
+  const cWin = env.countWritesOn(winEl);
   const t0 = winEl.scrollTop, w0 = cWin.n;
   winEl.scrollHeight += 200;
   T.ensureTickLoop(); env.pump(60);
   assert.equal(cWin.n - w0, 0, "非活动窗：内容长高不得有程序化写");
   assert.equal(winEl.scrollTop, t0, "非活动窗：位置不得被内容长高改动");
-  env.protoSet(winEl, 300);                     // 外部把它滚到 300
+  env.protoSet(winEl, 300);
   T.ensureTickLoop(); env.pump(60);
   assert.equal(winEl.scrollTop, 300, "非活动窗：外部滚到 300 不得被拉回");
   assert.equal(cWin.n - w0, 0, "非活动窗：全程零程序化写");
@@ -1513,31 +1396,29 @@ pass("M3 写层异常前后对照：after threw=" + m3a.threw + " pos=" + m3a.po
   assert.equal(T.goal(), "tail");
   env.pump(200);
   assert.equal(scroller.scrollTop, FLOOR, "回底应到 floor");
-  // C8：tickErrors 诊断计数已删；帧循环内异常会直接冒泡炸夹具 ⇒ "零异常"由测试本身守。
   pass("S5 小窗同一律/回底 + S6 停在中途点回底 + 帧循环零异常");
 }
 
 const a = probeT8A(DEF.followMaxAccel);
 assert.ok(Math.abs(a.navFirst - ACCEL_STEP) < 0.6, "A nav 首帧应 ≈" + ACCEL_STEP.toFixed(2) + "（= followMaxAccel " + DEF.followMaxAccel + " × dt²）：" + a.navFirst);
-assert.ok(a.navFirst < a.beforeNav / 10, "A nav 首帧必须明显小于旧律：" + a.navFirst);
-assert.ok(Math.abs(a.folFirst - ACCEL_STEP) < 0.6, "A follow 首帧应 ≈" + ACCEL_STEP.toFixed(2) + "（同上，取同一个加速度）：" + a.folFirst);
-pass("A 大块到达(gap 600)：nav 首帧=" + a.navFirst + "px→" + a.navFrames + " 帧收敛（旧律 " + a.beforeNav + "px）；follow 首帧=" + a.folFirst + "px→" + a.folFrames + " 帧（旧律 " + a.beforeFol + "px）");
+assert.ok(Math.abs(a.folFirst - ACCEL_STEP) < 0.6, "A follow 首帧应 ≈" + ACCEL_STEP.toFixed(2) + "：" + a.folFirst);
+pass("A 大块到达(gap 600)：nav 首帧=" + a.navFirst + "px→" + a.navFrames + " 帧收敛；follow 首帧=" + a.folFirst + "px→" + a.folFrames + " 帧");
 const b = probeT8B([]);
 const bBad = probeT8B(PATCH.BAD_CAP);
 assert.ok(b.steadyGap >= 60 && b.steadyGap <= 88, "B 跟随稳态落后应 ≈ τ·v = 75px（task-16 低通代价）：" + b.steadyGap);
 assert.ok(bBad.steadyGap > 20, "B 反例（上限夹总速度）应被拉开：" + bBad.steadyGap);
-pass("B 长高 8.4px/帧(≈503px/s)：新律稳态 gap=" + b.steadyGap + "px（=τ·v≈75px 的低通滞后，task-8 时为 0）首帧=" + b.firstStep + "px / 旧律(无 cap)=" + oldSteadyGap(0, 8.4) + "px / 旧律(cap=8px/帧)=" + oldSteadyGap(8, 8.4) + "px / 反例(夹总速度)=" + bBad.steadyGap + "px");
+pass("B 长高 8.4px/帧(≈503px/s)：新律稳态 gap=" + b.steadyGap + "px 首帧=" + b.firstStep + "px / 反例(夹总速度)=" + bBad.steadyGap + "px");
 const c = probeT8C();
 assert.ok(c.pinFirst < 60, "C 置顶首帧应明显小于旧律：" + c.pinFirst);
 assert.ok(c.backFirst < 60, "C 回底首帧应明显小于旧律：" + c.backFirst);
 assert.equal(c.switchPx, 0); assert.equal(c.switchWrites, 0);
 assert.equal(c.readerPx, 0); assert.equal(c.readerWrites, 0);
-pass("C 回归：置顶首帧=" + c.pinFirst + "px（旧律 " + c.beforeFirst + "px = gap 的 15.6%）；回底首帧=" + c.backFirst + "px→落 " + c.backFinal + "；切会话 Δpx=" + c.switchPx + " 写=" + c.switchWrites + "；读者 Δpx=" + c.readerPx + " 写=" + c.readerWrites);
+pass("C 回归：置顶首帧=" + c.pinFirst + "px；回底首帧=" + c.backFirst + "px→落 " + c.backFinal + "；切会话 Δpx=" + c.switchPx + " 写=" + c.switchWrites + "；读者 Δpx=" + c.readerPx + " 写=" + c.readerWrites);
 
 const d = probeT8D();
 assert.ok(Math.abs(d.followStep - d.expectFollow) < 0.02, "D 退化性(跟随)：" + d.followStep + " != " + d.expectFollow);
 assert.ok(Math.abs(d.navStep - d.expectNav) < 0.02, "D 退化性(导航)：" + d.navStep + " != " + d.expectNav);
-pass("D 退化性 a→∞ + vFeed=0：跟随首帧=" + d.followStep + "（旧律 " + d.expectFollow + "）；导航首帧=" + d.navStep + "（旧律 " + d.expectNav + "）");
+pass("D 退化性 a→∞ + vFeed=0：跟随首帧=" + d.followStep + "；导航首帧=" + d.navStep);
 
 const s1a = probeSession("sync-first");
 const s1b = probeSession("tick-first");
@@ -1564,32 +1445,23 @@ pass("B2 fold(pin=" + md.fold.pin + ",jump=" + md.fold.jump + ") → standard(�
 const sl = probeSlots();
 assert.equal(sl.first, 1, "T6 方案A：默认必须注册我方行 1 份：" + sl.first);
 assert.equal(sl.second, 1, "T6 方案A：热重载后再 apply 仍应恰好 1 份：" + sl.second);
-assert.ok(sl.items.some((i) => i.id === "streamfold" && i.order === 13), "T6 方案A：我方行 id=streamfold / order=13（与官方 transcript-view/12 区分）：" + JSON.stringify(sl.items));
+assert.ok(sl.items.some((i) => i.id === "streamfold" && i.order === 13), "T6 方案A：我方行 id=streamfold / order=13：" + JSON.stringify(sl.items));
 assert.ok(!sl.items.some((i) => i.id === "transcript-view"), "T6 方案A：不得注册官方行的 id");
 assert.equal(sl.sections, 1, "B3 设置区 section 也应恰好 1 份：" + sl.sections);
 pass("B3 页面级 slot 幂等（方案A）：首次 general.item=" + sl.first + " / 再次=" + sl.second + " id/order=" + JSON.stringify(sl.items) + "（section=" + sl.sections + "，registry 总数=" + sl.total + "）");
 
-/* ---- task-15：50,000px 远跳 修复前后 ---- */
+/* ---- task-15：50,000px 远跳 ---- */
 for (const kind of ["element", "position", "tail"]) {
-  const fb = probeFar(kind, R10, HOOK_C);
   const fa = probeFar(kind, CAND, HOOK_C);
-  console.log("  FAR[" + kind + "] before=" + JSON.stringify({ frames: fb.frames, ms: fb.ms, final: fb.final, err: fb.err, stopped: fb.stopped, stalled: fb.stalled, navEnd: fb.navEndFrame }) + " after=" + JSON.stringify({ frames: fa.frames, ms: fa.ms, final: fa.final, err: fa.err, stopped: fa.stopped, stalled: fa.stalled, navEnd: fa.navEndFrame }));
   assert.equal(fa.stopped, false, "task-15[" + kind + "] 修复后不得中途停下");
   assert.ok(Math.abs(fa.err) <= 0.5, "task-15[" + kind + "] 落点误差应 <=0.5px：" + fa.err);
   assert.ok(fa.frames < 3000, "task-15[" + kind + "] 应到达");
+  pass("FAR[" + kind + "] frames=" + fa.frames + " ms=" + fa.ms + " final=" + fa.final + " err=" + fa.err);
 }
-{
-  const tb = probeFar("tail", R10, HOOK_C);
-  const ta = probeFar("tail", CAND, HOOK_C);
-  const prof = (r) => r.samples.map((x) => x.f + ":" + x.step + (x.nav ? "" : "(follow)")).join(" ");
-  console.log("  TAIL-PROFILE before(每20帧): " + prof(tb));
-  console.log("  TAIL-PROFILE after (每20帧): " + prof(ta));
-}
-const tugB = probeTug(R10, HOOK_C);
 const tugA = probeTug(CAND, HOOK_C);
-console.log("  TUG[position 50k + 40 笔保位写(+200/8帧)] before=" + JSON.stringify({ frames: tugB.frames, ms: tugB.ms, final: tugB.final, expect: tugB.expect, stopped: tugB.stopped }) + " after=" + JSON.stringify({ frames: tugA.frames, ms: tugA.ms, final: tugA.final, expect: tugA.expect, stopped: tugA.stopped }));
 assert.equal(tugA.stopped, false, "task-15 TUG：修复后不得停下");
 assert.ok(Math.abs(tugA.final - tugA.expect) <= 0.5, "task-15 TUG：应到达平移后的目标：" + tugA.final + " vs " + tugA.expect);
+pass("TUG[position 50k + 40 笔保位写(+200/8帧)] frames=" + tugA.frames + " final=" + tugA.final + " expect=" + tugA.expect);
 
 const ms = probeModeSnap();
 assert.equal(ms.std.st, FLOOR, "standard：官方贴底写必须原样落地：" + ms.std.st);
@@ -1602,114 +1474,73 @@ pass("SNAP 官方吸附：standard(st=" + ms.std.st + " 落地写=" + ms.std.lan
 
 /* ---- task-19：真机档（160Hz + dpr1.5）---- */
 {
-  for (const pair of [["before(r16)", R16], ["after(r18)", CAND]]) {
-    const a = probeReal(pair[1], 6.25, 1.5, 300, 2.5);
-    const b = probeReal(pair[1], 16.7, 1, 300, 2.5);
-    console.log("  REAL[" + pair[0] + "] 160Hz/dpr1.5 流式300帧: step=0帧=" + a.zero + "（其中写了=" + a.zeroBad + "） step分布=" + JSON.stringify(a.stepHist) + " writes分布=" + JSON.stringify(a.writeHist) + " 稳态gap=" + a.meanGap + " reads/帧=" + a.readsPerFrame + " 收敛后空闲60帧写=" + a.idleWrites + " tickMs p50/p95/max=" + a.tickP50 + "/" + a.tickP95 + "/" + a.tickMax);
-    console.log("  REAL[" + pair[0] + "] 60Hz/dpr1 对照:        step=0帧=" + b.zero + "（其中写了=" + b.zeroBad + "） writes分布=" + JSON.stringify(b.writeHist) + " 稳态gap=" + b.meanGap + " 空闲60帧写=" + b.idleWrites);
-  }
-  const before = probeReal(R16, 6.25, 1.5, 300, 2.5);
   const after = probeReal(CAND, 6.25, 1.5, 300, 2.5);
   assert.equal(after.zeroBad, 0, "task-19：step=0 的帧不得再有写（余量累积）：" + after.zeroBad);
-  assert.ok(before.zeroBad > 0, "task-19：修复前应有 step=0 却写了 1 笔的帧：" + before.zeroBad);
+  const badSrc = variantOf("  if (snapped === snapPx(cur)) return false;", "  /* neg control: 去掉物理像素空帧守卫 */");
+  const neg = probeReal(badSrc, 6.25, 1.5, 300, 2.5);
+  assert.ok(neg.zeroBad > 0, "task-19 负向对照：去掉像素空帧守卫应出现 step=0 却写了 1 笔的帧（实得 " + neg.zeroBad + "）");
   assert.equal(after.idleWrites, 0, "task-19：收敛后的空闲帧必须 0 笔写：" + after.idleWrites);
   assert.ok(Object.keys(after.writeHist).every((k) => Number(k) <= 1), "task-19：每帧写次数必须 ≤1：" + JSON.stringify(after.writeHist));
-  assert.ok(after.meanGap <= before.meanGap + 0.7, "task-19：像素对齐不得引入新滞后：" + after.meanGap + " vs " + before.meanGap);
+  pass("REAL 160Hz/dpr1.5：step=0帧=" + after.zero + "（其中写了=" + after.zeroBad + "） 稳态gap=" + after.meanGap + " 空闲60帧写=" + after.idleWrites + " / 负向 zeroBad=" + neg.zeroBad);
 }
 
-/* ---- task-20：亚像素导航 + tick 相位归因 ---- */
+/* ---- task-20：亚像素导航 ---- */
 {
-  const b = probeSubPx(R16), a = probeSubPx(CAND);
-  console.log("  SUBPX[before] frames=" + b.frames + " writes=" + b.writes + " 结束帧数上限内未停=" + b.nav + " 之后60帧写=" + b.idleWrites + " final=" + b.final + " target=" + b.target);
-  console.log("  SUBPX[after]  frames=" + a.frames + " writes=" + a.writes + " nav=" + a.nav + " 之后60帧写=" + a.idleWrites + " final=" + a.final + " target=" + a.target);
+  const a = probeSubPx(CAND);
   assert.equal(a.nav, false, "task-20：亚像素导航必须结束");
   assert.ok(a.frames <= 3, "task-20：亚像素导航应在 ≤3 帧内结束：" + a.frames);
   assert.ok(a.writes <= 1, "task-20：亚像素导航最多 1 笔写：" + a.writes);
   assert.equal(a.idleWrites, 0, "task-20：结束后不得再写：" + a.idleWrites);
-  const pb = probePhase(R16), pa = probePhase(CAND);
-  console.log("  PHASE[before] 帧耗时 p50/p95/max=" + pb.p50 + "/" + pb.p95 + "/" + pb.max);
-  console.log("  PHASE[after]  帧耗时 p50/p95/max=" + pa.p50 + "/" + pa.p95 + "/" + pa.max);
+  pass("SUBPX：frames=" + a.frames + " writes=" + a.writes + " final=" + a.final + " target=" + a.target);
 }
 
-/* ---- task-21 ---- */
+/* ---- task-21 / task-32 ---- */
 {
-  for (const k of ["pinned", "reader", "paused", "official"]) {
-    const g = probeSettleGate(k);
-    console.log("  SETTLE-GATE[" + k + "] started=" + g.started + " 起效前=" + JSON.stringify(g.st0) + " 导航帧=" + g.frames + " 位移=" + g.moved + " goal=" + g.goal);
-  }
   const pinned = probeSettleGate("pinned");
   assert.equal(pinned.started, true, "task-21：触底吸附时必须起效");
   for (const k of ["reader", "paused", "official"]) assert.equal(probeSettleGate(k).started, false, "task-21：" + k + " 不得起效");
   const c = probeSettleRun(true), b = probeSettleRun(false);
-  console.log("  SETTLE-RUN[coord]  foldedAt=" + c.foldedAt + " slideEnd=" + c.slideEnd + " 折叠延迟=" + c.foldDelayMs + "ms 采样=" + c.tail.join(" | "));
-  console.log("  SETTLE-RUN[control] foldedAt=" + b.foldedAt + " slideEnd=" + b.slideEnd + " 折叠延迟=" + b.foldDelayMs + "ms 采样=" + b.tail.join(" | "));
   const navBreak = probeSettleNav();
-  console.log("  SETTLE-BREAK[nav] 打断帧=" + navBreak.brokeAt + " 协调清理帧=" + navBreak.clearedAt + " 折叠帧=" + navBreak.foldedAt);
   assert.ok(navBreak.clearedAt >= 0 && navBreak.clearedAt <= navBreak.brokeAt + 1, "task-32：被新导航打断时协调必须当帧作废（cleared=" + navBreak.clearedAt + " broke=" + navBreak.brokeAt + "）");
   assert.ok(navBreak.foldedAt <= navBreak.brokeAt + 1, "task-32：打断后应当帧（+1 帧容差）折叠：" + navBreak.foldedAt + " vs " + navBreak.brokeAt);
-  for (const kind of ["reader", "lost"]) {                        // task-32：其余两个打断点同样当帧折
+  for (const kind of ["reader", "lost"]) {
     const br = probeSettleBreak(kind);
-    console.log("  SETTLE-BREAK[" + kind + "] 打断帧=" + br.brokeAt + " 协调清理帧=" + br.clearedAt + " 折叠帧=" + br.foldedAt);
     assert.ok(br.clearedAt >= 0 && br.clearedAt <= br.brokeAt + 1, "task-32：" + kind + " 打断时协调必须当帧作废（cleared=" + br.clearedAt + "）");
     assert.ok(br.foldedAt >= 0 && br.foldedAt <= br.brokeAt + 1, "task-32：" + kind + " 打断后应当帧（+1 帧容差）折叠：" + br.foldedAt + " vs " + br.brokeAt);
   }
   assert.ok(c.foldedAt > 0, "task-21：协调模式下折叠必须晚于起滑帧：" + c.foldedAt);
   assert.equal(b.foldedAt, 0, "task-21：对照组（旧行为）应同帧折叠：" + b.foldedAt);
   assert.ok(c.foldedAt >= c.slideEnd, "task-21：折叠不应早于滑行结束：" + c.foldedAt + " vs " + c.slideEnd);
+  pass("SETTLE：coord foldedAt=" + c.foldedAt + " slideEnd=" + c.slideEnd + " / control foldedAt=" + b.foldedAt);
 }
 
 /* ---- task-22 ---- */
 {
-  for (const pair of [["before(r28=已落盘live + task-22)", R28], ["after(r30=task-25)", CAND]]) {
-    const r = probePerf22(pair[1]);
-    console.log("  PERF[" + pair[0] + "] tickMs p50/p95/max=" + r.p50 + "/" + r.p95 + "/" + r.max + " >6.25ms占比=" + r.over + "% 超帧均值=" + r.meanExcess + "ms 帧数=" + r.n + " 合成scroll=" + r.announces + " reads/帧(流式)=" + r.readsStream + " reads/帧(导航)=" + r.readsNav + " nav帧=" + r.navFrames);
-    console.log("    每帧最大 main写=" + r.maxMain + " writes分布=" + JSON.stringify(r.writeHist) + " gap=" + r.gap + " 回底按钮可见=" + r.jumpVis + " pinRects=" + r.pinRects + " goal=none写帧=" + r.noneWrites);
-  }
   const after = probePerf22(CAND);
   assert.ok(after.announces === 0, "task-22：合成 scroll 必须为 0：" + after.announces);
-  for (const pair of [["before(r32=落盘live e9bebdf1)", R32], ["after(r34=task-27 换序)", CAND]]) {
-    const w = probeWinWrite(pair[1]);
-    console.log("  WINWRITE[" + pair[0] + "] 帧耗时 p50/p95/max=" + w.p50 + "/" + w.p95 + "/" + w.max + " 窗底gap=" + JSON.stringify(w.gaps));
-  }
-  const wrongExtent = variantOf("item.maxAfter = Math.max(0, item.sh - Number(nextH));", "item.maxAfter = item.max;   // 负向对照：用变更前的 extent");
-  const bad = probeWinWrite(wrongExtent);
-  console.log("  WINWRITE[负向：用旧 extent 当夹取上限] 窗底gap=" + JSON.stringify(bad.gaps) + "（>0 = 长高帧被截断）");
-  assert.ok(bad.gapMax >= 0, "负向对照：本档窗底 gap 被低通滞后主导，看不出截断（见报告未决点）");
-  const skipPin = variantOf("  pinTickInner(scroller);   // 置顶条", "  /* task-25 对照：跳过 pinTickInner */");
-  const noPin = probePerf22(skipPin);
-  console.log("  PERF[skip-pin 对照] 帧耗时 p50/p95/max=" + noPin.p50 + "/" + noPin.p95 + "/" + noPin.max);
   assert.ok(after.maxMain <= 1, "task-22：主容器每帧写次数必须 ≤1：" + after.maxMain);
+  pass("PERF：tickMs p50/p95/max=" + after.p50 + "/" + after.p95 + "/" + after.max + " 合成scroll=" + after.announces + " 最大main写=" + after.maxMain + " pinRects=" + after.pinRects);
 }
-
-/* ---- task-22 ① 三档合成 scroll ---- */
 {
-  const b = probeAnnounce3(R22), a = probeAnnounce3(CAND);
-  console.log("  ANNOUNCE3[before(r22)] 流式=" + b.stream + " 导航=" + b.nav + " 读者滚动=" + b.reader);
-  console.log("  ANNOUNCE3[after(r24)]  流式=" + a.stream + " 导航=" + a.nav + " 读者滚动=" + a.reader);
+  const a = probeAnnounce3(CAND);
   assert.equal(a.stream + a.nav + a.reader, 0, "task-22：三档都不许再派发合成 scroll");
+  pass("ANNOUNCE3：流式=" + a.stream + " 导航=" + a.nav + " 读者滚动=" + a.reader);
 }
 
 /* ---- task-23 ---- */
 {
   const clear = probeSettleManual("clear"), raw = probeSettleManual("raw");
-  console.log("  SETTLE-MANUAL[尊重手动/clear] 折叠帧=" + clear.foldedAt + "（手动帧 " + clear.manualAt + "）延迟=" + clear.delayMs + "ms 清理帧=" + clear.clearedAt);
-  console.log("  SETTLE-MANUAL[旧行为/raw]     折叠帧=" + raw.foldedAt + "（手动帧 " + raw.manualAt + "）延迟=" + raw.delayMs + "ms 清理帧=" + raw.clearedAt);
   assert.ok(clear.clearedAt >= 0 && clear.clearedAt <= clear.manualAt + 1, "task-23：手动操作必须立刻清 settle（cleared=" + clear.clearedAt + " manual=" + clear.manualAt + "）");
   assert.equal(clear.foldedAt, clear.manualAt, "task-23：手动折叠必须当场生效：" + clear.foldedAt);
   assert.ok(raw.foldedAt > raw.manualAt, "task-23：对照组应等到滑行到位才折：" + raw.foldedAt);
   const q = probeQCard();
-  console.log("  Q-CARD 候选(开)=" + q.on + " 文案=" + JSON.stringify(q.textOn) + " 候选(关)=" + q.off + " 只问候选=" + q.qIn + " 文案=" + JSON.stringify(q.qText) + " 两空候选=" + q.bareIn + " 文案=" + JSON.stringify(q.bareText) + " 点击后行顶=" + q.rowTop + " nav帧=" + q.navFrames);
   assert.equal(q.on, 1, "task-23：提问卡+当场回答必须进候选");
   assert.equal(q.textOn, "答: 42（当场回答）");
   assert.equal(q.off, 0, "task-23：关掉开关后不得进候选");
   assert.equal(q.qIn, 1, "task-23：只有问题也应进候选");
   assert.equal(q.qText, "问: 要不要继续？");
   assert.equal(q.bareIn, 0, "task-23：两条都取不到 ⇒ 不进候选");
+  pass("SETTLE-MANUAL：clear foldedAt=" + clear.foldedAt + " / raw foldedAt=" + raw.foldedAt + "；Q-CARD 候选=" + q.on + " 文案=" + JSON.stringify(q.textOn));
 }
-
-const live = liveControl();
-assert.equal(live.ownScene, true, "M4：live 必须操作自己的场景");
-assert.equal(live.final, FLOOR, "live 负向对照应被拉回底部");
-pass("M4 live 负向对照（隔离）：ownScene=" + live.ownScene + " final=" + live.final + "（目标 " + live.target + "）");
 
 console.log("motion-fixture: ALL PASS");

@@ -65,11 +65,18 @@ const FORBIDDEN = [
   "scrollIntentAt", "userToBottomAt", "officialFollows", "onToBottomIntent", "writeAt", "dshsfFollow", "dshsfIntentAt", "dshsfMine",
   "noteExternalIntent", "onTurnJumpClick", "settleForeign",
   "smoothMin", "minStep", "followMaxStep", "capValue",
+  "syncOfficialRowHidden", "startOfficialRowHide", "stopOfficialRowHide", "ownRowEl", "findOfficialRow",
+  "findOfficialCollapseRow", "findOfficialSettingRow", "OWN_ROW_ATTR", "HIDE_OFFICIAL_ATTR", "hideObserver",
+  "hideObserverHost", "syncHideHost",
 ];
 for (const name of FORBIDDEN) assert.ok(!new RegExp("\\b" + name + "\\b").test(code), "残留旧机制 " + name);
 const T6_DELETED = ["isTranscriptMenu","findTranscriptMenu","buildFoldItem","injectFoldItem","closeOfficialMenu","markOfficialChecks","syncFoldItemState","installMenuClickProxy","FOLD_ITEM_ATTR","menuObserver","injectFails","fallbackRowOn","maybeFallbackRow","labelOverride","syncTriggerLabel","watchTriggerLabel","unwatchTriggerLabel","labelWatch","syncNativeRow"];
 for (const name of T6_DELETED) assert.ok(!new RegExp("\\b" + name + "\\b").test(code), "官方行伪装线残留：" + name);
-for (const attr of ["data-dshsf-official-check","data-dshsf-fold-check","data-dshsf-fold-active","data-dshsf-menu-proxy","data-dshsf-native-row","data-dshsf-fold-item"]) assert.ok(!code.includes(attr), "官方行/菜单痕迹残留：" + attr);
+for (const attr of ["data-dshsf-official-check","data-dshsf-fold-check","data-dshsf-fold-active","data-dshsf-menu-proxy","data-dshsf-native-row","data-dshsf-fold-item","data-dshsf-own-row","data-dshsf-hide-official"]) assert.ok(!code.includes(attr), "官方行/菜单痕迹残留：" + attr);
+/* 原 grep-zero：旧菜单伪装线关键字（字面量按原文含注释扫描；标识符见上 FORBIDDEN/T6_DELETED） */
+for (const lit of ["[role=\"menu\"][data-dshsf-fold-active] [data-dshsf-official-check]", "[role=\"menu\"]:not([data-dshsf-fold-active]) [data-dshsf-fold-check]"]) {
+  assert.ok(!src.includes(lit), "旧菜单伪装选择器残留：" + lit);
+}
 assert.ok(!has(/\binjectMenu\b/), "injectMenu 设置项必须删干净");
 assert.ok(!has(/\bpendingSessionReset\b/), "pendingSessionReset 标志必须删掉（改用无条件语义判定）");
 assert.ok(!has(/\bioErrors\b/), "ioErrors 诊断计数必须删除（C8）");
@@ -130,7 +137,7 @@ for (const prop of ["scan", "set", "get", "chooseDisplay", "state", "dispose"]) 
 const pageSlots = braceSpan(code, /function\s+applyPageSlots\s*\(/);
 assert.ok(pageSlots !== null, "applyPageSlots 必须存在");
 assert.ok(/window\.__dshsfPageSlots/.test(pageSlots.body) && /Array\.isArray\s*\(\s*prev\s*\)/.test(pageSlots.body), "页面级 slot 必须挂 window 并先 dispose 旧注册");
-assert.ok(/ctx\.effect\s*\(/.test(pageSlots.body) && /applyPageSlots\s*\(\s*ctx\s*\)/.test(code), "页面级 slot 清理必须走 ctx.effect");
+  assert.ok(/ctx\.effect\s*\(\s*\(\)\s*=>\s*applyPageSlots\s*\(\s*ctx\s*\)/.test(code), "页面级 slot 清理必须走 ctx.effect（apply 处包装）");
 const HOST_SRC = readFileSync(new URL("../../lib/index.js", import.meta.url), "utf8");
 const hostCode = stripComments(HOST_SRC);
 assert.ok(/export\s+const\s+inject\s*=\s*\[\s*\]/.test(hostCode) && !/\bwebServer\b/.test(hostCode), "主包 host 必须零能力");
@@ -141,8 +148,8 @@ ok.push("安全边界：控制面保留 / 页面 slot 幂等走 ctx.effect / hos
 const STATIC_HOOK = HOOK + [
   "",
   "window.__sf.static = {",
-  '  css: () => CSS,',
-  "  contract: () => ({ TAIL_TAU_MS, WIN_TAU_MS, ANIM_MAX_PX, SETTLE_PAD, SETTLE_MAX_MS, Q_TOOL_SEL, Q_ANSWER_SEL, OWN_ROW_ATTR, HIDE_OFFICIAL_ATTR }),",
+  '  css: () => CSS + UI_CSS,',
+  "  contract: () => ({ TAIL_TAU_MS, WIN_TAU_MS, ANIM_MAX_PX, SETTLE_PAD, SETTLE_MAX_MS, Q_TOOL_SEL, Q_ANSWER_SEL }),",
   "};",
 ].join("\n");
 const env = load(P, STATIC_HOOK);
@@ -163,15 +170,16 @@ assert.equal(c.ANIM_MAX_PX, 1200, "高度动画上限契约 = 1200px");
 assert.ok(c.SETTLE_MAX_MS > 0 && c.SETTLE_PAD >= 0, "settle 预算/内边距契约必须有效");
 assert.equal(c.Q_TOOL_SEL, '[data-tool="ask_user_question"], [data-tool="request_user_input"]', "提问工具卡选择器必须两个工具都含");
 assert.ok(typeof c.Q_ANSWER_SEL === "string" && c.Q_ANSWER_SEL.includes("data-answer"), "提问卡回答选择器契约必须存在");
-assert.equal(c.OWN_ROW_ATTR, "data-dshsf-own-row", "我方行标记契约");
-assert.equal(c.HIDE_OFFICIAL_ATTR, "data-dshsf-hide-official", "官方行隐藏标记契约");
 const css = T.static.css();
 for (const [rule, label] of [
   ["[data-chat-flow]{overflow-anchor:none}", "us 态基础规则必须仍是 overflow-anchor:none"],
   ["[data-dshsf-anchor] [data-chat-flow]{overflow-anchor:auto}", "读者态原生锚定 CSS 覆盖规则必须存在"],
-  ["[data-dshsf-hide-official]{display:none!important}", "隐藏官方行必须只用 display:none 的 CSS 规则"],
+  ["[data-dshsf-anchor] :has(> [data-chat-flow]){overflow-anchor:auto!important}", "读者态中间层 .scroll 锚定覆盖规则必须存在（官方 followingTail 给它 none）"],
+  [".dshsf-switch[aria-checked='true']:after{transform:translateX(16px)}", "滑动开关滑块右移（动效）规则必须存在"],
+  ["@media (prefers-reduced-motion: reduce)", "归约动效必须覆盖开关"],
 ]) assert.ok(css.includes(rule), label);
-ok.push("契约常量：DEFAULTS 22 键 / TAU 150 / ANIM_MAX_PX 1200 / 提问双工具选择器 / 隐藏标记 / CSS 锚定与 hide 规则");
+for (const gone of ["dshsf-select", "dshsf-menu", "hide-official", "own-row"]) assert.ok(!css.includes(gone), "设置页旧控件/隐藏规则必须删除：" + gone);
+ok.push("契约常量：DEFAULTS 22 键 / TAU 150 / ANIM_MAX_PX 1200 / 提问双工具选择器 / 开关动效 CSS / 无隐藏规则");
 
 /* ⑥ 行为：初始态 → 增高中平滑跟尾 → 读者输入交权与零写 → rearm/navigate/hold 复位 */
 const g0 = T.get();

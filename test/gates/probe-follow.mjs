@@ -169,5 +169,114 @@ check("负向对照：去掉唤醒补丁 ⇒ F5/F6 变红", () => {
   eq(b.frame, 0, "去掉补丁后 rootVars 变化不该唤醒（对照没红）");
 });
 
+/* ---- 并入原 probe-idle-frame（A）与 probe-pin-nav（B）：空闲首帧不瞬跳 / 置顶条导航 ---- */
+const TARGET = 988, FLOOR = 4400;
+const FIRST_STEP_MAX = 50;      // 正常一帧量级；历史 bug 一帧吞 ~3300px
+const NEG_TELEPORT_MIN = 200;   // 负向对照必须至少瞬跳这么多才算复现
+function measureIdle(src) {
+  const env = load(src, HOOK);
+  const { scroller, row } = makeScene(env);
+  const T = env.win.__sf;
+  T.setPinRows([row]);
+  scroller.scrollTop = 0;
+  T.mainFollowTick(16.667);
+  T.noteScrollIntent({ type: "wheel", target: scroller });
+  env.protoSet(scroller, FLOOR);
+  env.pump(1); env.pump(30);
+  const bar = env.document.querySelector("[data-dshsf-pin]");
+  if (bar === null) return { error: "pin bar missing" };
+  env.pump(1, 10000);                          // 静置 10s：时钟前进、帧循环已停
+  const st0 = scroller.scrollTop;
+  const gap0 = TARGET - st0;
+  bar.click();
+  env.pump(1);                                 // 重新起帧后的第一帧
+  const step1 = scroller.scrollTop - st0;
+  let f = 0; while (T.get().navActive && f < 900) { T.ensureTickLoop(); env.pump(1); f += 1; }
+  return { step1: Math.round(step1 * 100) / 100, gap0: Math.round(gap0 * 100) / 100,
+    final: Math.round(scroller.scrollTop * 100) / 100, frames: f, writer: T.get().writer };
+}
+function idleNegPatch(src) {
+  const m = src.match(/function ensureTickLoop\(\) \{[\s\S]*?\n\}/);
+  if (m === null) return null;
+  const body = m[0].replace(/\n\s*lastTickTs = 0;.*(?=\n)/, "");
+  if (body === m[0]) return null;
+  return src.replace(m[0], body);
+}
+check("A1 空闲 10s 后首帧位移为正常帧量级（不吞整段 gap）", () => {
+  const pos = measureIdle(SRC);
+  console.log("    POS-idle " + JSON.stringify(pos));
+  ok(pos.error === undefined, "前置失败：" + pos.error);
+  ok(Math.abs(pos.gap0) > 1000, "前置 gap 太小，判不出瞬跳：gap0=" + pos.gap0);
+  ok(Math.abs(pos.step1) <= FIRST_STEP_MAX, "首帧位移过大（瞬跳）：step1=" + pos.step1 + "px，gap0=" + pos.gap0 + "px");
+  eq(pos.final, TARGET, "后续应收敛到置顶行 988");
+});
+check("A2 负向对照：等价坏构建（移除 dt 复位）必须复现瞬跳", () => {
+  const patched = idleNegPatch(SRC_TEXT);
+  ok(patched !== null, "无法从候选构造负向对照（ensureTickLoop / lastTickTs 结构变了，判据需复查）");
+  const p = TMP + "/neg-dt-" + sha8 + ".js";
+  writeFileSync(p, patched);
+  const neg = measureIdle(p);
+  console.log("    NEG-idle " + JSON.stringify(neg));
+  ok(neg.error === undefined, "负向对照前置失败：" + neg.error);
+  ok(Math.abs(neg.step1) > NEG_TELEPORT_MIN, "负向对照没有复现瞬跳（step1=" + neg.step1 + "）⇒ 判据可能已失效");
+});
+function measurePinNav(src) {
+  const env = load(src, HOOK);
+  const { scroller, row } = makeScene(env);
+  const T = env.win.__sf;
+  T.setPinRows([row]);
+  scroller.scrollTop = 0;
+  T.mainFollowTick(16.667);
+  T.noteScrollIntent({ type: "wheel", target: scroller });
+  env.protoSet(scroller, FLOOR);
+  env.pump(1); env.pump(30);
+  const bar = env.document.querySelector("[data-dshsf-pin]");
+  if (bar === null) return { error: "pin bar missing" };
+  const floor = scroller.scrollHeight - scroller.clientHeight;
+  bar.click();
+  let pulledBack = false, writerAlwaysUs = true, frames = 0, minTop = scroller.scrollTop;
+  const attempts0 = env.gate.officialAttempts;
+  for (let i = 0; i < 300; i += 1) {
+    env.officialWrite(scroller, floor);                             // 官方贴底写（走我方 setter；门禁侧记一次尝试）
+    const g = T.get();
+    if (g.navActive && scroller.scrollTop > minTop + 1) pulledBack = true;
+    if (g.writer !== "us") writerAlwaysUs = false;
+    minTop = Math.min(minTop, scroller.scrollTop);
+    env.pump(1); frames += 1;
+    const g2 = T.get();
+    if (!g2.navActive && Math.abs(scroller.scrollTop - TARGET) <= 0.5) break;
+  }
+  const g = T.get();
+  return { pulledBack, writerAlwaysUs, writer: g.writer, goal: g.goalKind,
+    final: Math.round(scroller.scrollTop * 100) / 100, target: TARGET,
+    attempts: env.gate.officialAttempts - attempts0, frames, navActive: g.navActive };
+}
+function pinNavNegPatch(src) {
+  const needle = "      const keep = followWrote === null ? desc.get.call(el) : followWrote;";
+  const i = src.indexOf(needle);
+  if (i < 0) return null;
+  return src.slice(0, i) + "      if (writer === WRITER_US) { release(\"external\"); return false; }   // neg control\n" + src.slice(i);
+}
+check("B1 点置顶条精确落位 / 全程 writer=us（无 external 交权）/ 不被贴底写拽回", () => {
+  const pos = measurePinNav(SRC);
+  console.log("    POS-pin " + JSON.stringify(pos));
+  ok(pos.error === undefined, "前置失败：" + pos.error);
+  eq(pos.final, TARGET, "应精确落到置顶行 988");
+  ok(pos.writerAlwaysUs, "全程 writer 必须为 us（实得 " + pos.writer + "；掉 reader = 发生了交权）");
+  ok(pos.pulledBack === false, "导航途中被官方贴底写拽回");
+  ok(pos.attempts > 0, "夹具确实在滑行途中模拟了官方贴底写（没有它就测不到吸收）");
+});
+check("B2 负向对照：等价坏构建（吸收退回 release(external)）必须被拽回", () => {
+  const patched = pinNavNegPatch(SRC_TEXT);
+  ok(patched !== null, "无法从候选构造负向对照（absorbTop 结构变了，判据需复查）");
+  const p = TMP + "/neg-pin-" + sha8 + ".js";
+  writeFileSync(p, patched);
+  const neg = measurePinNav(p);
+  console.log("    NEG-pin " + JSON.stringify(neg));
+  ok(neg.error === undefined, "负向对照前置失败：" + neg.error);
+  ok(neg.pulledBack === true || neg.writerAlwaysUs === false || neg.final !== TARGET,
+    "负向对照没有复现「被拽回 / 交权掉 reader / 落不到 988」⇒ 判据可能已失效：" + JSON.stringify(neg));
+});
+
 console.log("probe-follow: " + (fails === 0 ? "DONE (all pass)" : fails + " FAILED"));
 process.exit(fails === 0 ? 0 : 1);

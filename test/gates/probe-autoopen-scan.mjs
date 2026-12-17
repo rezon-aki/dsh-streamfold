@@ -36,6 +36,7 @@ const EXTRA = [
   "  thinkOpenNow: (r) => thinkOpen(r),",
   "  busyWorkNow: () => (typeof busyWork !== 'undefined' ? busyWork : null),",
   "  setBusyWork: (v) => { if (typeof busyWork !== 'undefined') busyWork = v; },",
+  "  toolOpen: (root) => toolOpen(root),",
   "};",
 ].join("\n");
 const HOOK2 = PRE + "\n" + HOOK.replace(/\};$/, EXTRA);
@@ -69,6 +70,52 @@ function scenarioOpen(srcPath, kind, mountOnClick) {
   env.pump(5);                                            // 后续空闲帧不得重复点击（门禁侧自测替代内部计时）
   const afterMore = { clicks: t.clicks() };
   return { during, after, afterMore };
+}
+
+/** adapt030 R3：0.3.0 bash 卡 = 根 div[data-sample=bash]（无 role/aria/expandable）+ 内部 [data-disclosure-row][data-expandable][role=button][aria-expanded] 控件 + _bodyWrap 正文。 */
+function addBash030(env, flow) {
+  const row = env.make("div"); row.setAttribute("data-chat-flow-kind", "assistant"); row.setAttribute("data-chat-turn", "1");
+  const root = env.make("div"); root.setAttribute("data-sample", "bash"); root.setAttribute("data-variant", "bash"); root.setAttribute("data-state", "running");
+  const inner = env.make("div"); inner.setAttribute("data-disclosure-row", ""); inner.setAttribute("data-expandable", ""); inner.setAttribute("role", "button"); inner.setAttribute("aria-expanded", "false");
+  root.appendChild(inner); row.appendChild(root); flow.appendChild(row);
+  let n = 0;
+  inner.addEventListener("click", () => {
+    n += 1;
+    const open = inner.getAttribute("aria-expanded") === "true";
+    inner.setAttribute("aria-expanded", open ? "false" : "true");
+    const old = root.querySelector(TOOL_BODY_SEL);
+    if (open) { if (old) old.remove(); }
+    else if (old === null) { const b = env.make("div"); b.setAttribute("class", "CY-8Ka_bodyWrap"); b.className = "CY-8Ka_bodyWrap"; root.appendChild(b); }
+  });
+  return { root, inner, row, clicks: () => n };
+}
+/** 0.2.x bash 旧结构回归：根自身带 role=button/aria-expanded/data-expandable，点击根切换。 */
+function addBashOldRoot(env, flow) {
+  const row = env.make("div"); row.setAttribute("data-chat-flow-kind", "assistant"); row.setAttribute("data-chat-turn", "1");
+  const root = env.make("div"); root.setAttribute("data-sample", "bash"); root.setAttribute("role", "button"); root.setAttribute("aria-expanded", "false"); root.setAttribute("data-expandable", "");
+  row.appendChild(root); flow.appendChild(row);
+  let n = 0;
+  root.addEventListener("click", () => {
+    n += 1;
+    const open = root.getAttribute("aria-expanded") === "true";
+    root.setAttribute("aria-expanded", open ? "false" : "true");
+    const old = root.querySelector(TOOL_BODY_SEL);
+    if (open) { if (old) old.remove(); }
+    else if (old === null) { const b = env.make("div"); b.setAttribute("class", "x_bodyScroll"); b.className = "x_bodyScroll"; root.appendChild(b); }
+  });
+  return { root, row, clicks: () => n };
+}
+function scenarioBash(srcPath, builder) {
+  const env = load(srcPath, HOOK2); const { flow } = makeScene(env); const T = env.win.__sf;
+  const t = builder(env, flow);
+  T.setState({ autoExpandTools: true });
+  T.queueAutoOpen("tool", t.root);
+  const during = { clicks: t.clicks() };
+  env.pump(1);
+  const after = { clicks: t.clicks(), open: T.toolOpen(t.root), body: t.root.querySelector(TOOL_BODY_SEL) !== null, aria: (t.inner || t.root).getAttribute("aria-expanded") };
+  (t.inner || t.root).click(); env.pump(1);
+  const closed = { clicks: t.clicks(), open: T.toolOpen(t.root), body: t.root.querySelector(TOOL_BODY_SEL) !== null, aria: (t.inner || t.root).getAttribute("aria-expanded") };
+  return { during, after, closed };
 }
 function scenarioThrottle(srcPath) {
   const env = load(srcPath, HOOK2); const { flow } = makeScene(env); const T = env.win.__sf;
@@ -147,6 +194,38 @@ check("⑤ 回归：scan 复位 busyWork、窗开后 enqueue 守卫为假（不�
   ok(T.thinkOpenNow(t.root), "打开后 thinkOpen 应为真 ⇒ 下轮 scan 不再 enqueue");
 });
 
+
+/* ---------- adapt030 R3：0.3.0 bash DisclosureRow 结构 ---------- */
+const bash030 = scenarioBash(SRC, addBash030); console.log("    R3 bash030 " + JSON.stringify(bash030));
+const bashOld = scenarioBash(SRC, addBashOldRoot); console.log("    R3 bashOld  " + JSON.stringify(bashOld));
+check("R3 0.3.0 bash 卡：autoExpandTools 点到内部 [data-disclosure-row]，toolOpen 识别，再点收起", () => {
+  eq(bash030.during.clicks, 0, "扫描期不应点击");
+  eq(bash030.after.clicks, 1, "rAF 后应点内部展开控件 1 次");
+  eq(bash030.after.open, true, "展开后 toolOpen 应识别到正文");
+  ok(bash030.after.body, "展开后应挂 _bodyWrap 正文");
+  eq(bash030.after.aria, "true", "内部控件 aria-expanded 应为 true");
+  eq(bash030.closed.clicks, 2, "再点控件应触发收起");
+  eq(bash030.closed.open, false, "收起后 toolOpen 应为 false");
+  eq(bash030.closed.body, false, "收起后正文应卸载");
+  eq(bash030.closed.aria, "false", "内部控件 aria-expanded 应为 false");
+});
+check("R3 0.2.x bash 旧结构（根带 role/aria）：回归仍可用", () => {
+  eq(bashOld.after.clicks, 1, "旧结构应点击根 1 次");
+  eq(bashOld.after.open, true, "旧结构展开后 toolOpen 应为 true");
+  eq(bashOld.closed.open, false, "旧结构再点应收起");
+});
+check("R3 负向对照：disclosureTarget 退化为仅认根自身属性 ⇒ 0.3.0 夹具展开失败（红），旧结构仍过", () => {
+  const re = /const disclosureTarget = \(root\) => root\.matches\("[^"]+"\) \? root\n\s*: root\.querySelector\(TOGGLE \+ ", \[aria-expanded\]"\);.*\n/;
+  ok(re.test(src), "找不到 disclosureTarget 锚点（结构变了，判据需复查）");
+  const bad = src.replace(re, "const disclosureTarget = (root) => root.matches(\"[role='button'][aria-expanded], [data-expandable]\") ? root : null;\n");
+  ok(bad !== src, "负向 patch 未生效");
+  const p = TMP + "/neg-rootonly-" + sha8 + ".js"; writeFileSync(p, bad);
+  const n030 = scenarioBash(p, addBash030);
+  const nOld = scenarioBash(p, addBashOldRoot);
+  console.log("    NEG rootonly 0.3.0=" + JSON.stringify(n030) + " old=" + JSON.stringify(nOld));
+  eq(n030.after.clicks, 0, "根-only 坏变体不应能展开 0.3.0 bash 卡（应点不到内部控件）");
+  eq(nOld.after.open, true, "旧结构在根-only 坏变体下仍应展开（证明两种形状被区分）");
+});
 check("负向对照①：queueAutoOpen 同步执行 ⇒ 扫描期就点击", () => {
   const patched = src.replace('  if (clickQueueRaf === 0 && typeof requestAnimationFrame === "function") clickQueueRaf = requestAnimationFrame(runClickQueue);', "  runClickQueue();");
   ok(patched !== src, "无法构造同步执行对照");

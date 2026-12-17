@@ -111,6 +111,44 @@ function runThinkCollapse(srcPath, animations) {
   };
 }
 
+
+/* ---------- adapt030 R3：0.3.0 bash 卡（内部 [data-disclosure-row] 控件）用户点击收起 ---------- */
+function bash030Scene(env) {
+  const { scroller, flow } = makeScene(env, { scrollHeight: 5000, clientHeight: 600 });
+  pnode(env, flow.children[0], "问题");
+  const row = raw(env, "div");
+  row.setAttribute("data-chat-flow-kind", "assistant-step"); row.setAttribute("data-chat-turn", "1");
+  row.setAttribute("data-streaming", "true");
+  row._rect = { top: 0, bottom: 200, left: 0, right: 800, width: 800, height: 200, x: 0, y: 0 };
+  flow.appendChild(row);
+  const root = raw(env, "div"); root.setAttribute("data-sample", "bash"); root.setAttribute("data-variant", "bash"); root.setAttribute("data-state", "running");
+  const inner = raw(env, "div");
+  inner.setAttribute("data-disclosure-row", ""); inner.setAttribute("data-expandable", ""); inner.setAttribute("role", "button"); inner.setAttribute("aria-expanded", "true");
+  const body = raw(env, "div"); body.setAttribute("class", "CY-8Ka_bodyWrap"); body.className = "CY-8Ka_bodyWrap";
+  body._rect = { top: 0, bottom: 120, left: 0, right: 800, width: 800, height: 120, x: 0, y: 0 };
+  root.appendChild(inner); root.appendChild(body); row.appendChild(root);
+  let toggles = 0;
+  inner.addEventListener("click", () => {
+    toggles += 1;
+    const open = inner.getAttribute("aria-expanded") === "true";
+    inner.setAttribute("aria-expanded", open ? "false" : "true");
+    if (open) { const b = root.querySelector("[class*='_bodyWrap']"); if (b) b.remove(); }
+  });
+  return { flow, root, inner, body, toggles: () => toggles };
+}
+function runBash030Close(srcPath, animations) {
+  const env = load(srcPath, HOOK2);
+  const T = env.win.__sf;
+  T.setAllowAnim(true); T.setState({ animations });
+  const S = bash030Scene(env);
+  T.scan();
+  const wired = typeof S.root.__dshsfClick === "function";
+  S.root.dispatchEvent({ type: "click", target: S.inner });
+  const immediate = { closing: S.body.hasAttribute("data-dshsf-closing"), keepClosed: S.root.dataset.dshsfKeepClosed, toggles: S.toggles() };
+  env.pump(20, 20);
+  const after = { toggles: S.toggles(), aria: S.inner.getAttribute("aria-expanded"), bodyGone: S.root.querySelector("[class*='_bodyWrap']") === null, closing: S.body.hasAttribute("data-dshsf-closing"), keepClosed: S.root.dataset.dshsfKeepClosed };
+  return { wired, immediate, after };
+}
 function assertFoldOff(r) {
   eq(r.animAttr, false, "animations=false 时 html 不应挂 data-dshsf-anim");
   eq(r.folded, [true, true], "两条历史过程行应折叠");
@@ -190,6 +228,28 @@ check("对照：开动效思考收起走 200ms 过渡（closing 标记 + 不立�
   eq(onCollapse.maxH, "100px", "应写实测高度起点");
 });
 
+
+/* ---------- adapt030 R3：0.3.0 bash 卡用户点击收起 ---------- */
+const bashOn = runBash030Close(SRC, true); console.log("    R3 bashClose ON=" + JSON.stringify(bashOn));
+const bashOff = runBash030Close(SRC, false); console.log("    R3 bashClose OFF=" + JSON.stringify(bashOff));
+check("R3 bash 0.3.0 行已接线（wireDisclosure 在卡根捕获内部行点击）", () => {
+  eq(bashOn.wired, true, "syncWindows 应在 0.3.0 bash 卡根上接线（wired）");
+  eq(bashOn.immediate.toggles, 0, "动画拦截时不得同步点到内部行");
+});
+check("R3 bash 0.3.0 开动效：用户点内部行 ⇒ 先 animateClose（closing 标记），200ms 后点内部行收起", () => {
+  eq(bashOn.immediate.closing, true, "点击后正文应先挂 closing 过渡标记");
+  eq(bashOn.immediate.keepClosed, "1", "用户收起应记 keepClosed");
+  eq(bashOn.after.toggles, 1, "过渡结束应点内部展开控件 1 次");
+  eq(bashOn.after.aria, "false", "收起后内部 aria-expanded 应为 false");
+  eq(bashOn.after.bodyGone, true, "收起后正文应卸载");
+});
+check("R3 bash 0.3.0 关动效：用户点内部行直接放行（不挂 closing/不代点）", () => {
+  eq(bashOff.immediate.closing, false, "关动效不应挂 closing 过渡标记");
+  eq(bashOff.immediate.keepClosed, undefined, "关动效（放行）不应记 keepClosed");
+  eq(bashOff.after.toggles, 0, "关动效不应由插件代点内部控件");
+  eq(bashOff.after.aria, "true", "关动效放行后状态由 React 自己决定，插件侧不动");
+  eq(bashOff.after.bodyGone, false, "插件侧不应卸载正文");
+});
 /* ---------------- 负向对照（必须转红） ---------------- */
 const NEG_SETTING = rep(src, "  const animate = state.animations !== false && allowAnim;", "  const animate = allowAnim;", "忽略 settings.animations");
 const NEG_APPLYFOLD = rep(src, "  if (!animate || animBudget <= 0) {", "  if (animBudget <= 0) {", "applyFold !animate 瞬时分支");
