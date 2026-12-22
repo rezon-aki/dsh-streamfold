@@ -205,8 +205,9 @@ function buildSandbox() {
     }
   };
   const frame = (step = 16.7) => pump(1, step);
+  const advance = (ms) => { clock += Number(ms) || 0; runTimers(); flushMicro(); };   // 只推时钟/定时器，不跑 rAF（给直接调 enterTick 的用例）
   const protoSet = (el, v) => { gate.nativeWrites += 1; Object.getOwnPropertyDescriptor(ElementStub.prototype, "scrollTop").set.call(el, v); flushScroll(); };
-  return { sandbox, win, document: documentStub, body, html, ALL, pump, frame, protoSet, officialWrite, gate, flushMicro, flushScroll, setReduced: (v) => { reduced = !!v; }, make, clockNow: () => clock, rafPending: () => rafQ.length, timerCount: () => timers.length, ElementStub, scrollQ };
+  return { sandbox, win, document: documentStub, body, html, ALL, pump, frame, advance, protoSet, officialWrite, gate, flushMicro, flushScroll, setReduced: (v) => { reduced = !!v; }, make, clockNow: () => clock, rafPending: () => rafQ.length, timerCount: () => timers.length, ElementStub, scrollQ };
 }
 
 /** 载入 client.js，在 exports.apply 锚点前注入 hook（hook 里可用模块作用域标识符）。 */

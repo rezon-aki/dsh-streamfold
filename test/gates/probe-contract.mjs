@@ -8,7 +8,7 @@
  *  ③ 回尾 = 新 user 消息边沿（data-chat-flow-key 变化）⇒ navigate(tail)；returnToTail=false 不动；
  *     只长高无新消息不动；会话边界复位 lastUserKey 不误触发；reader 下发消息也回尾。
  *  ④ 官方档仍完全放手：standard 下贴底写原样落地、blocked 不增。
- *  ⑤ autoFollow 已删（grep 0）、新增 returnToTail、非 mode 用户设置项仍 21。
+ *  ⑤ autoFollow 已删（grep 0）、新增 returnToTail、非 mode 用户设置项现 22（新增 enterDuration）。
  * 负向对照：五条自含运行时回退 + 旧版 live-r26-backup.js（612183c3）。
  *
  * 2026-10-29（C8 迁移）：blocked/passed 内部计数已随诊断面删除，①/②/④ 全部改为门禁侧自测——
@@ -193,10 +193,10 @@ const nt = sNative(SRC); console.log("    ④ " + JSON.stringify(nt));
 check("④ 官方档完全放手：贴底写原样落地（不被吸收）", () => { eq(nt.atFloor, true, "官方档贴底写应原样落地"); ok(nt.landed >= 1, "官方档不得吸收（应有落地写，实得 " + nt.landed + "）"); });
 const src = readFileSync(SRC, "utf8");
 const D = (() => { const env = load(SRC, HOOK2); return env.win.__sf.defaults(); })();
-check("⑤ autoFollow 已删、returnToTail 新增、非 mode 设置项仍 21", () => {
+check("⑤ autoFollow 已删、returnToTail 新增、非 mode 设置项 22", () => {
   ok(D.autoFollow === undefined, "DEFAULTS 仍有 autoFollow");
   eq(typeof D.returnToTail, "boolean", "returnToTail 必须存在且为布尔（默认值本身取模块 DEFAULTS，门禁不钉具体取值）");
-  eq(Object.keys(D).filter((k) => k !== "mode").length, 21, "非 mode 用户设置项数量");
+  eq(Object.keys(D).filter((k) => k !== "mode").length, 22, "非 mode 用户设置项数量");
   eq(src.indexOf("autoFollow"), -1, "源码里仍有 autoFollow");
 });
 check("静态：adopt 分支已删除（不得再有 why: \"adopt\"）", () => { eq(src.indexOf('why: "adopt"'), -1, "源码仍有 adopt 分支"); });
@@ -257,7 +257,7 @@ check("负向对照⑤：把 autoFollow 加回 DEFAULTS ⇒ 红", () => {
   const pSrc = readFileSync(p, "utf8");
   const D2 = load(p, HOOK2).win.__sf.defaults();
   console.log("    NEG autofollow nonMode=" + Object.keys(D2).filter((k) => k !== "mode").length + " srcHit=" + (pSrc.indexOf("autoFollow") >= 0));
-  ok(D2.autoFollow !== undefined || Object.keys(D2).filter((k) => k !== "mode").length !== 21 || pSrc.indexOf("autoFollow") >= 0, "autoFollow 对照没有复现红");
+  ok(D2.autoFollow !== undefined || Object.keys(D2).filter((k) => k !== "mode").length !== 22 || pSrc.indexOf("autoFollow") >= 0, "autoFollow 对照没有复现红");
 });
 console.log("probe-contract: " + (fails === 0 ? "DONE (all pass)" : fails + " FAILED"));
 process.exit(fails === 0 ? 0 : 1);

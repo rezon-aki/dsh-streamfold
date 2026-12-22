@@ -157,12 +157,13 @@ const T = env.win.__sf;
 const DEFAULTS = T.consts().DEFAULTS;
 const EXPECTED_DEFAULTS = [
   "mode", "foldHistory", "keepInterleavedText", "keepUserQuestions", "windowHeight", "followMaxSpeed", "followMaxAccel",
-  "returnToTail", "showJumpButton", "animations", "autoExpandReasoning", "autoExpandTools", "settleToPrompt", "pinPrompt",
+  "returnToTail", "showJumpButton", "animations", "enterDuration", "autoExpandReasoning", "autoExpandTools", "settleToPrompt", "pinPrompt",
   "smoothGrow", "supersedeDelay", "sparks", "sparkColor", "sparkDensity", "forgeSparks", "forgeSpeed", "forgeLife",
 ].sort();
-assert.deepEqual(Object.keys(DEFAULTS).sort(), EXPECTED_DEFAULTS, "DEFAULTS 必须保持 22 项设置契约");
+assert.deepEqual(Object.keys(DEFAULTS).sort(), EXPECTED_DEFAULTS, "DEFAULTS 必须保持 23 项设置契约");
 assert.ok(Number.isFinite(DEFAULTS.followMaxSpeed) && DEFAULTS.followMaxSpeed > 0, "followMaxSpeed 默认值必须是正数");
 assert.ok(Number.isFinite(DEFAULTS.followMaxAccel) && DEFAULTS.followMaxAccel > 0, "followMaxAccel 默认值必须是正数");
+assert.equal(DEFAULTS.enterDuration, 0.5, "enterDuration 默认值必须是 0.5 秒");
 const c = T.static.contract();
 assert.equal(c.TAIL_TAU_MS, 150, "主容器低通时间常数契约 = 150ms");
 assert.equal(c.WIN_TAU_MS, 150, "小窗低通时间常数契约 = 150ms（与主容器同值）");
@@ -176,10 +177,18 @@ for (const [rule, label] of [
   ["[data-dshsf-anchor] [data-chat-flow]{overflow-anchor:auto}", "读者态原生锚定 CSS 覆盖规则必须存在"],
   ["[data-dshsf-anchor] :has(> [data-chat-flow]){overflow-anchor:auto!important}", "读者态中间层 .scroll 锚定覆盖规则必须存在（官方 followingTail 给它 none）"],
   [".dshsf-switch[aria-checked='true']:after{transform:translateX(16px)}", "滑动开关滑块右移（动效）规则必须存在"],
+  ["@keyframes dshsf-enter-in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}", "入场 keyframes 必须存在"],
+  ["[data-dshsf-enter]{overflow:hidden;max-height:var(--dshsf-emh,0px);opacity:0;transform:translateX(14px);margin-top:0!important;transition:none!important}", "入场 pending 隐藏/占位规则必须存在"],
+  ["[data-dshsf-enter][data-dshsf-enter-vis]{animation:dshsf-enter-in var(--dshsf-ed,500ms) var(--ds-ease-out,cubic-bezier(.2,.8,.2,1)) both}", "入场视觉规则必须存在（按行内时长，500ms 回退）"],
+  ["@keyframes dshsf-body-in{from{max-height:0;opacity:0}to{max-height:var(--dshsf-h0,2000px);opacity:1}}", "思考小窗一次性展开必须复用工具 reveal 的 body-in keyframes"],
+  ["html[data-dshsf-anim] [data-dshsf-window]:not([data-dshsf-closing]){animation:dshsf-body-in .26s var(--ds-ease-out,cubic-bezier(.2,.8,.2,1)) backwards}", "小窗 0.26s 展开规则必须引用工具 reveal 的 keyframes/时长/曲线，closing 时取消"],
+  ["html[data-dshsf-anim] [data-dshsf-reveal]{animation:dshsf-body-in .26s var(--ds-ease-out,cubic-bezier(.2,.8,.2,1)) backwards;overflow:hidden}", "工具/上下文正文 reveal 规则必须原样保留（R3）"],
   ["@media (prefers-reduced-motion: reduce)", "归约动效必须覆盖开关"],
 ]) assert.ok(css.includes(rule), label);
+assert.ok(!css.includes("dshsf-window-in"), "小窗旧 window-in keyframes/规则必须整体删除（一次性展开改由工具 reveal 的 body-in 驱动）");
+assert.ok(css.includes("[data-dshsf-window]:not([data-dshsf-closing]){animation:dshsf-body-in"), "小窗高度必须由 CSS body-in 动画驱动（不再走 JS opening 预算）");
 for (const gone of ["dshsf-select", "dshsf-menu", "hide-official", "own-row"]) assert.ok(!css.includes(gone), "设置页旧控件/隐藏规则必须删除：" + gone);
-ok.push("契约常量：DEFAULTS 22 键 / TAU 150 / ANIM_MAX_PX 1200 / 提问双工具选择器 / 开关动效 CSS / 无隐藏规则");
+ok.push("契约常量：DEFAULTS 23 键 / TAU 150 / ANIM_MAX_PX 1200 / 提问双工具选择器 / 开关动效 CSS / 无隐藏规则");
 
 /* ⑥ 行为：初始态 → 增高中平滑跟尾 → 读者输入交权与零写 → rearm/navigate/hold 复位 */
 const g0 = T.get();

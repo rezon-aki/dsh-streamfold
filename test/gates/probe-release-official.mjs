@@ -37,7 +37,7 @@ function runScenario(srcPath) {
   const skipEl = env.make("div"); skipEl.setAttribute("data-dshsf-hidden", ""); skipEl.setAttribute("hidden", "until-found"); flow.appendChild(skipEl);
   const revealEl = env.make("div"); revealEl.setAttribute("data-dshsf-reveal", ""); flow.appendChild(revealEl);
   const closingEl = env.make("div"); closingEl.setAttribute("data-dshsf-closing", ""); flow.appendChild(closingEl);
-  const win = env.make("div"); win.setAttribute("data-dshsf-window", ""); win.style.maxHeight = "260px"; win.style.overflow = "hidden";
+  const win = env.make("div"); win.setAttribute("data-dshsf-window", ""); win.style.maxHeight = "260px"; win.style.overflow = "hidden"; win.style.setProperty("--dshsf-h0", "260px");
   const jump = env.make("div"); jump.setAttribute("data-dshsf-jump", ""); jump.setAttribute("data-dshsf-visible", ""); win.appendChild(jump); flow.appendChild(win);
   const pin = env.make("div"); pin.setAttribute("data-dshsf-pin", ""); pin.setAttribute("data-dshsf-visible", ""); env.body.appendChild(pin); T.setPinBar(pin);
   T.setState({ mode: "fold" });
@@ -56,6 +56,7 @@ function runScenario(srcPath) {
     style: q(styleSel),
     rowFoldedAttr: rowEl.hasAttribute("data-dshsf-folded"), rowMaxH: String(rowEl.style.maxHeight || ""),
     winMaxH: String(win.style.maxHeight || ""),
+    winH0: String(win.style.getPropertyValue("--dshsf-h0") || ""),
     chipInDom: chip.parentElement !== null,
     jumpgate: env.document.documentElement.hasAttribute("data-dshsf-jumpgate"),
     anim: env.document.documentElement.hasAttribute("data-dshsf-anim"),
@@ -80,7 +81,7 @@ function allZero(a) {
   return a.row === 0 && a.chip === 0 && a.folded === 0 && a.search === 0 && a.hiddenUntilFound === 0 &&
     a.hidden === 0 && a.reveal === 0 && a.closing === 0 && a.win === 0 && a.offbottom === 0 &&
     a.jumpVisible === 0 && a.pinVisible === 0 && a.style === 0 && a.rowFoldedAttr === false && a.rowMaxH === "" &&
-    a.winMaxH === "" && a.chipInDom === false && a.jumpgate === false && a.anim === false;
+    a.winMaxH === "" && a.winH0 === "" && a.chipInDom === false && a.jumpgate === false && a.anim === false;
 }
 const sha8 = createHash("sha256").update(readFileSync(SRC)).digest("hex").slice(0, 8);
 console.log("probe-release-official target=" + SRC + " sha8=" + sha8);
@@ -142,6 +143,15 @@ check("负向对照②：去掉 clearSearchHidden ⇒ 内容仍被 hidden（看�
   const neg = runScenario(p);
   console.log("    NEG② after=" + JSON.stringify({ search: neg.after.search, hiddenUntilFound: neg.after.hiddenUntilFound }));
   ok(neg.after.search > 0 || neg.after.hiddenUntilFound > 0, "去掉 clearSearchHidden 竟然也清干净 ⇒ 判据失去区分力");
+});
+check("负向对照⑤：release 仍清退役的 --dshsf-hw 而非 --dshsf-h0 ⇒ 小窗展开目标变量残留，必须变红", () => {
+  const needle = 'el.style.removeProperty("--dshsf-h0");';
+  ok(src.includes(needle), "找不到小窗变量清理锚点（结构变了，判据需复查）");
+  const patched = src.replace(needle, 'el.style.removeProperty("--dshsf-hw");');
+  const p = TMP + "/neg-noh0-" + sha8 + ".js"; writeFileSync(p, patched);
+  const neg = runScenario(p);
+  console.log("    NEG⑤ after.winH0=" + JSON.stringify(neg.after.winH0));
+  ok(neg.after.winH0 !== "" && !allZero(neg.after), "不清 --dshsf-h0 竟然也判定全清 ⇒ 判据失去区分力");
 });
 
 console.log("probe-release-official: " + (fails === 0 ? "DONE (all pass)" : fails + " FAILED"));
